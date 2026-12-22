@@ -21,6 +21,7 @@ export default function LandingHomeClient({ initialDoctors }: LandingHomeClientP
   const router = useRouter();
   const { user } = useAuth();
   const [searchInput, setSearchInput] = useState('');
+  const [failedPhotoIds, setFailedPhotoIds] = useState<Record<string, boolean>>({});
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -282,7 +283,7 @@ export default function LandingHomeClient({ initialDoctors }: LandingHomeClientP
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: 16 }}>
             {featuredDoctors.map((doc) => {
               const fee = getDoctorFeeInfo(doc);
-              const photo = doc.photos?.[0] || doc.photoUrl || null;
+              const photo = !failedPhotoIds[doc.id] ? (doc.photos?.[0] || doc.photoUrl || null) : null;
               return (
                 <Link
                   key={doc.id}
@@ -307,6 +308,7 @@ export default function LandingHomeClient({ initialDoctors }: LandingHomeClientP
                       <img
                         src={photo}
                         alt={doc.name}
+                        onError={() => setFailedPhotoIds((prev) => ({ ...prev, [doc.id]: true }))}
                         style={{
                           width: 56,
                           height: 56,

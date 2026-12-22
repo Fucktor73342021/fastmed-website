@@ -1,12 +1,9 @@
 /**
- * Firebase Singleton — client-side only initialization.
+ * Firebase Singleton — client-side, crash-safe initialization.
  *
- * Firebase SDK is browser-only. During Next.js static generation the code
- * runs on the server (no browser), causing "Service firestore is not available".
- * We guard all initialization with `typeof window !== 'undefined'` so the
- * server gets safe null-casted stubs while the browser gets real instances.
- * All actual Firebase usage is inside useEffect hooks (client-only), so the
- * null stubs are never actually called on the server.
+ * Explicitly imports side-effect modules (`firebase/auth`, `firebase/firestore`)
+ * and wraps service resolution in try/catch so no transient browser or bundler
+ * quirk ever takes down the entire React error boundary on public routes.
  */
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
 import { getFirestore, type Firestore } from 'firebase/firestore';
@@ -21,17 +18,37 @@ const firebaseConfig = {
   appId:             process.env.NEXT_PUBLIC_FIREBASE_APP_ID      || '1:695143432697:web:7ab47a0aff1afe77736979',
 };
 
-// Only initialize Firebase on the client — server gets null stubs
 const isClient = typeof window !== 'undefined';
 
-const app: FirebaseApp = isClient
-  ? (getApps().length === 0 ? initializeApp(firebaseConfig) : getApp())
-  : (null as unknown as FirebaseApp);
+let appInstance: FirebaseApp | null = null;
+let dbInstance: Firestore | null = null;
+let authInstance: Auth | null = null;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const db: Firestore = isClient ? getFirestore(app) : (null as any);
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const auth: Auth    = isClient ? getAuth(app)      : (null as any);
+if (isClient) {
+  try {
+    appInstance = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+  } catch (err) {
+    console.warn('[Firebase] App init skipped:', err instanceof Error ? err.message : err);
+  }
 
-export default app;
+  if (appInstance) {
+    try {
+      dbInstance = getFirestore(appInstance);
+    } catch (err) {
+      console.warn('[Firebase] Firestore unavailable:', err instanceof Error ? err.message : err);
+      dbInstance = null;
+    }
 
+    try {
+      authInstance = getAuth(appInstance);
+    } catch (err) {
+      console.warn('[Firebase] Auth unavailable:', err instanceof Error ? err.message : err);
+      authInstance = null;
+    }
+  }
+}
+
+export const db: Firestore | null = dbInstance;
+export const auth: Auth | null = authInstance;
+
+export default appInstance;

@@ -28,7 +28,7 @@ const nextConfig: NextConfig = {
   // Experimental
   experimental: {
     optimizeCss: true,
-    optimizePackageImports: ['firebase', 'leaflet', 'react-leaflet'],
+    optimizePackageImports: ['leaflet', 'react-leaflet'],
   },
 
   // Headers applied at the framework layer (middleware does this for dynamic, but this covers static assets)

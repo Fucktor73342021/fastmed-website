@@ -205,7 +205,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // non-fatal
     }
     try {
-      await signOut(auth);
+      if (auth) await signOut(auth);
     } catch {
       // non-fatal
     }
