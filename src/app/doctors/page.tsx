@@ -2,6 +2,7 @@ import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { fetchAllDoctorsSSR } from '@/lib/doctorServer';
+import { buildDoctorTaxonomy, FLASHMED_ANDROID_APP_URL } from '@/lib/doctorTaxonomy';
 import { safeJsonLd } from '@/lib/doctorTypes';
 import DoctorDirectoryClient from '@/components/doctors/DoctorDirectoryClient';
 
@@ -19,6 +20,7 @@ export const metadata: Metadata = {
     'FlashMed doctors',
     'Cardiologist',
     'Dermatologist',
+    'Dentist',
     'General Physician',
     'Pediatrician',
   ],
@@ -40,6 +42,7 @@ export const metadata: Metadata = {
 
 export default async function DoctorsDirectoryPage() {
   const doctors = await fetchAllDoctorsSSR(300);
+  const taxonomy = buildDoctorTaxonomy(doctors);
 
   const itemListSchema = {
     '@context': 'https://schema.org',
@@ -60,6 +63,7 @@ export default async function DoctorsDirectoryPage() {
               worksFor: {
                 '@type': 'MedicalClinic',
                 name: d.clinicName || d.facilityName,
+                ...(d.facilityAddress ? { address: d.facilityAddress } : {}),
               },
             }
           : {}),
@@ -89,6 +93,7 @@ export default async function DoctorsDirectoryPage() {
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 12,
+          flexWrap: 'wrap',
         }}>
           <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
             <div style={{
@@ -111,7 +116,23 @@ export default async function DoctorsDirectoryPage() {
             </div>
           </Link>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <a
+              href={FLASHMED_ANDROID_APP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                padding: '7px 13px',
+                borderRadius: 10,
+                background: '#0f172a',
+                color: '#fff',
+                fontSize: 12.5,
+                fontWeight: 800,
+                textDecoration: 'none',
+              }}
+            >
+              Download Android App
+            </a>
             <Link
               href="/appointments"
               style={{ fontSize: 13.5, fontWeight: 700, color: '#475569', textDecoration: 'none', padding: '7px 10px' }}
@@ -136,10 +157,67 @@ export default async function DoctorsDirectoryPage() {
         </div>
       </header>
 
-      <main style={{ maxWidth: 1180, margin: '0 auto', padding: '24px 20px 64px' }}>
+      <main style={{ maxWidth: 1180, margin: '0 auto', padding: '24px 20px 84px' }}>
         <Suspense fallback={<div className="skeleton" style={{ height: 420, borderRadius: 18 }} />}>
           <DoctorDirectoryClient initialDoctors={doctors} />
         </Suspense>
+
+        {/* Server-rendered crawlable City & Specialty Hubs for Google Search discovery */}
+        <section style={{
+          marginTop: 42,
+          padding: 24,
+          background: '#fff',
+          borderRadius: 18,
+          border: '1px solid #e2e8f0',
+        }}>
+          <h2 style={{ fontSize: 18, fontWeight: 900, color: '#0f172a', marginBottom: 12 }}>
+            Browse Verified Doctors by City &amp; Area
+          </h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 22 }}>
+            {taxonomy.cities.slice(0, 24).map((c) => (
+              <Link
+                key={c.slug}
+                href={`/doctors/in/${encodeURIComponent(c.slug)}`}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 999,
+                  background: '#f8fafc',
+                  border: '1px solid #cbd5e1',
+                  color: '#0f172a',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                }}
+              >
+                Doctors in {c.name} ({c.count})
+              </Link>
+            ))}
+          </div>
+
+          <h2 style={{ fontSize: 18, fontWeight: 900, color: '#0f172a', marginBottom: 12 }}>
+            Popular City &amp; Specialty Searches
+          </h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {taxonomy.citySpecialtyPairs.slice(0, 48).map((p) => (
+              <Link
+                key={`${p.citySlug}-${p.specialtySlug}`}
+                href={`/doctors/in/${encodeURIComponent(p.citySlug)}/${encodeURIComponent(p.specialtySlug)}`}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 10,
+                  background: '#eff6ff',
+                  border: '1px solid #bfdbfe',
+                  color: '#1d4ed8',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  textDecoration: 'none',
+                }}
+              >
+                {p.specialtyName} in {p.cityName} ({p.count})
+              </Link>
+            ))}
+          </div>
+        </section>
       </main>
     </div>
   );

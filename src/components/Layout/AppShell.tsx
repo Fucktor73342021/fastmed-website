@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { db } from '../../lib/firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { FLASHMED_ANDROID_APP_URL } from '@/lib/doctorTaxonomy';
 
 const NAV_ITEMS = [
   { href: '/doctor', label: 'Find Doctors', icon: '🩺' },
@@ -221,6 +222,22 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <a
+              href={FLASHMED_ANDROID_APP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                fontSize: 12,
+                fontWeight: 800,
+                color: '#fff',
+                background: '#0f172a',
+                padding: '6px 12px',
+                borderRadius: 20,
+                textDecoration: 'none',
+              }}
+            >
+              Get App
+            </a>
             <Link
               href="/doctors"
               style={{

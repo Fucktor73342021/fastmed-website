@@ -3,6 +3,7 @@ import { Inter, Outfit } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '../context/AuthContext';
 import { ThemeProvider } from '../context/ThemeContext';
+import GlobalAndroidAppButton from '@/components/GlobalAndroidAppButton';
 import { safeJsonLd } from '@/lib/doctorTypes';
 
 const inter = Inter({
@@ -37,7 +38,7 @@ export const metadata: Metadata = {
     template: '%s | FlashMed',
   },
   description:
-    'Search verified doctors by name, specialty, clinic, or Doctor ID. Check real-time OPD queue slots, book confirmed appointments online, and track live chamber tokens on FlashMed.',
+    'Search verified doctors by name, specialty, clinic, city, or Doctor ID. Check real-time OPD queue slots, book confirmed appointments online, and track live chamber tokens on FlashMed.',
   keywords: [
     'FlashMed',
     'book doctor appointment online',
@@ -64,7 +65,7 @@ export const metadata: Metadata = {
     siteName: 'FlashMed',
     title: 'FlashMed — Find Verified Doctors & Book OPD Appointments',
     description:
-      'Instant web & mobile doctor appointment booking with live OPD queue tracking across verified clinics.',
+      'Instant web & Android doctor appointment booking with live OPD queue tracking across verified clinics.',
     images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'FlashMed — Doctor Appointments' }],
   },
   twitter: {
@@ -129,6 +130,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider>
           <AuthProvider>
             {children}
+            <GlobalAndroidAppButton />
           </AuthProvider>
         </ThemeProvider>
       </body>

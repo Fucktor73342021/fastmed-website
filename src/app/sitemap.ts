@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { BACKEND } from '@/lib/proxy';
 import { fetchAllDoctorsSSR } from '@/lib/doctorServer';
+import { buildDoctorTaxonomy } from '@/lib/doctorTaxonomy';
 
 export const revalidate = 3600;
 
@@ -20,8 +21,31 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/refund-policy`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
   ];
 
-  // Dynamic Doctor Profiles — surfaced directly in Google Search
+  // Fetch all active doctors and generate rich programmatic city, specialty & profile URLs
   const doctors = await fetchAllDoctorsSSR(3600);
+  const taxonomy = buildDoctorTaxonomy(doctors);
+
+  const specialtyRoutes: MetadataRoute.Sitemap = taxonomy.specialties.map((s) => ({
+    url: `${baseUrl}/doctors/specialty/${encodeURIComponent(s.slug)}`,
+    lastModified: now,
+    changeFrequency: 'daily',
+    priority: 0.88,
+  }));
+
+  const cityRoutes: MetadataRoute.Sitemap = taxonomy.cities.map((c) => ({
+    url: `${baseUrl}/doctors/in/${encodeURIComponent(c.slug)}`,
+    lastModified: now,
+    changeFrequency: 'daily',
+    priority: 0.9,
+  }));
+
+  const citySpecialtyRoutes: MetadataRoute.Sitemap = taxonomy.citySpecialtyPairs.map((pair) => ({
+    url: `${baseUrl}/doctors/in/${encodeURIComponent(pair.citySlug)}/${encodeURIComponent(pair.specialtySlug)}`,
+    lastModified: now,
+    changeFrequency: 'daily',
+    priority: 0.92,
+  }));
+
   const doctorRoutes: MetadataRoute.Sitemap = doctors.map((d) => ({
     url: `${baseUrl}/doctors/${encodeURIComponent(d.id)}`,
     lastModified: now,
@@ -49,5 +73,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // non-fatal
   }
 
-  return [...staticRoutes, ...doctorRoutes, ...articleRoutes];
+  return [
+    ...staticRoutes,
+    ...citySpecialtyRoutes,
+    ...cityRoutes,
+    ...specialtyRoutes,
+    ...doctorRoutes,
+    ...articleRoutes,
+  ];
 }

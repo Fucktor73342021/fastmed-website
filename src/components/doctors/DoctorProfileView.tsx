@@ -10,6 +10,11 @@ import {
   type DoctorClinicOption,
   type DoctorPublicProfile,
 } from '@/lib/doctorTypes';
+import {
+  FLASHMED_ANDROID_APP_URL,
+  getDoctorPrimaryCity,
+  slugifySeo,
+} from '@/lib/doctorTaxonomy';
 import DoctorBookingWidget from './DoctorBookingWidget';
 
 interface DoctorProfileViewProps {
@@ -44,6 +49,10 @@ export default function DoctorProfileView({
     }
     return doctor.facilityAddress || doctor.address || 'Address confirmed after booking';
   }, [doctor]);
+
+  const primaryCity = useMemo(() => getDoctorPrimaryCity(doctor), [doctor]);
+  const primaryCitySlug = primaryCity ? slugifySeo(primaryCity) : '';
+  const specialtySlug = doctor.specialty ? slugifySeo(doctor.specialty) : '';
 
   const mapsUrl = useMemo(() => {
     if (doctor.facilityCoordinates?.lat && doctor.facilityCoordinates?.lng) {
@@ -164,7 +173,23 @@ export default function DoctorProfileView({
             </div>
           </Link>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <a
+              href={FLASHMED_ANDROID_APP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                padding: '7px 12px',
+                borderRadius: 10,
+                background: '#0f172a',
+                color: '#fff',
+                fontSize: 12.5,
+                fontWeight: 800,
+                textDecoration: 'none',
+              }}
+            >
+              Download Android App
+            </a>
             <Link
               href="/doctors"
               style={{ fontSize: 13.5, fontWeight: 700, color: '#475569', textDecoration: 'none', padding: '7px 10px' }}
@@ -213,14 +238,29 @@ export default function DoctorProfileView({
           <Link href="/" style={{ color: '#64748b', textDecoration: 'none' }}>Home</Link>
           <span>/</span>
           <Link href="/doctors" style={{ color: '#64748b', textDecoration: 'none' }}>Doctors</Link>
-          {doctor.specialty && (
+          {primaryCity && primaryCitySlug && (
             <>
               <span>/</span>
               <Link
-                href={`/doctors?specialty=${encodeURIComponent(doctor.specialty)}`}
+                href={`/doctors/in/${encodeURIComponent(primaryCitySlug)}`}
                 style={{ color: '#64748b', textDecoration: 'none' }}
               >
-                {doctor.specialty}
+                {primaryCity}
+              </Link>
+            </>
+          )}
+          {doctor.specialty && specialtySlug && (
+            <>
+              <span>/</span>
+              <Link
+                href={
+                  primaryCitySlug
+                    ? `/doctors/in/${encodeURIComponent(primaryCitySlug)}/${encodeURIComponent(specialtySlug)}`
+                    : `/doctors/specialty/${encodeURIComponent(specialtySlug)}`
+                }
+                style={{ color: '#64748b', textDecoration: 'none' }}
+              >
+                {primaryCity ? `${doctor.specialty} in ${primaryCity}` : doctor.specialty}
               </Link>
             </>
           )}

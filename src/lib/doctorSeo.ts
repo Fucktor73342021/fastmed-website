@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { DoctorClinicOption, DoctorPublicProfile } from './doctorTypes';
+import { extractDoctorCityNames, getDoctorPrimaryCity } from './doctorTaxonomy';
 
 const BASE_URL = 'https://flashmed.in';
 
@@ -9,27 +10,34 @@ export function buildDoctorMetadata(
 ): Metadata {
   const canonicalUrl = `${BASE_URL}/doctors/${encodeURIComponent(doctor.id)}`;
   const specialty = doctor.specialty || 'General Physician';
-  const clinicName = doctor.clinic?.name || doctor.clinicName || doctor.facilityName || 'Partner Clinic';
-  const city = doctor.location?.city || doctor.location?.district || '';
+  const rawClinicName = doctor.clinic?.name || doctor.clinicName || doctor.facilityName || '';
+  const clinicLabel =
+    rawClinicName && rawClinicName.trim().toLowerCase() !== doctor.name.trim().toLowerCase()
+      ? rawClinicName.trim()
+      : '';
+  const city = getDoctorPrimaryCity(doctor);
+  const allCities = extractDoctorCityNames(doctor);
   const qual = doctor.qualifications ? ` (${doctor.qualifications})` : '';
   const feeText =
     doctor.consultationFee && Number(doctor.consultationFee) > 0
       ? `Fee ₹${Math.round(Number(doctor.consultationFee))}.`
       : 'Instant OPD slot booking.';
 
-  const title = `${doctor.name}${qual} — ${specialty}${city ? ` in ${city}` : ''} | ${clinicName} | Book Online`;
-  const description = `Book confirmed OPD appointment with ${doctor.name}${qual}, ${specialty} at ${clinicName}${city ? `, ${city}` : ''}. ${
+  const displayDocName = /^dr\.?\s/i.test(doctor.name) ? doctor.name : `Dr. ${doctor.name}`;
+  const title = `${displayDocName}${qual} — ${specialty}${city ? ` in ${city}` : ''}${clinicLabel ? ` | ${clinicLabel}` : ''} | Book Online`;
+  const description = `Book confirmed OPD appointment with ${displayDocName}${qual}, ${specialty}${clinicLabel ? ` at ${clinicLabel}` : ''}${allCities.length > 0 ? `, ${allCities.join(', ')}` : ''}. ${
     doctor.experience ? `${doctor.experience}+ years experience. ` : ''
   }${doctor.rating && Number(doctor.rating) > 0 ? `Rated ${Number(doctor.rating).toFixed(1)}★ (${doctor.ratingCount || 0} reviews). ` : ''}${feeText} Live queue tracking on FlashMed.`;
 
   const keywords = [
     doctor.name,
+    displayDocName,
     `${doctor.name} appointment`,
-    `${doctor.name} booking`,
-    `${doctor.name} ${clinicName}`,
+    `${displayDocName} ${city || 'booking'}`.trim(),
     specialty,
-    city ? `${specialty} in ${city}` : `${specialty} near me`,
-    clinicName,
+    `best ${specialty}${city ? ` in ${city}` : ''}`,
+    ...allCities.map((c) => `${specialty} in ${c}`),
+    clinicLabel,
     doctor.qualifications || '',
     doctor.doctorCode || '',
     doctor.id,
@@ -65,11 +73,11 @@ export function buildDoctorMetadata(
       url: canonicalUrl,
       siteName: 'FlashMed',
       type: 'profile',
-      ...(image ? { images: [{ url: image, alt: `${doctor.name} — ${specialty}` }] } : {}),
+      ...(image ? { images: [{ url: image, alt: `${displayDocName} — ${specialty}` }] } : {}),
     },
     twitter: {
       card: image ? 'summary_large_image' : 'summary',
-      title: `${doctor.name} — ${specialty} | FlashMed`,
+      title: `${displayDocName} — ${specialty} | FlashMed`,
       description,
       ...(image ? { images: [image] } : {}),
     },
@@ -84,10 +92,12 @@ export function buildDoctorJsonLd(
   const specialty = doctor.specialty || 'General Physician';
   const clinicName = doctor.clinic?.name || doctor.clinicName || doctor.facilityName || 'FlashMed Partner Clinic';
   const loc = doctor.location;
-  const fullAddress = [loc?.address, loc?.locality, loc?.city || loc?.district, loc?.state, loc?.pinCode]
+  const city = getDoctorPrimaryCity(doctor);
+  const fullAddress = [loc?.address, loc?.locality, loc?.city || loc?.district || city, loc?.state, loc?.pinCode]
     .filter(Boolean)
     .join(', ');
 
+  const displayDocName = /^dr\.?\s/i.test(doctor.name) ? doctor.name : `Dr. ${doctor.name}`;
   const photo = doctor.photos?.[0] || doctor.photoUrl || undefined;
   const fee = Number(doctor.consultationFee || 0);
 
@@ -99,7 +109,7 @@ export function buildDoctorJsonLd(
           address: {
             '@type': 'PostalAddress',
             streetAddress: loc?.address || loc?.locality || undefined,
-            addressLocality: loc?.city || loc?.district || undefined,
+            addressLocality: loc?.city || city || loc?.district || undefined,
             addressRegion: loc?.state || undefined,
             postalCode: loc?.pinCode || undefined,
             addressCountry: 'IN',
@@ -129,13 +139,14 @@ export function buildDoctorJsonLd(
   const physicianGraph: Record<string, unknown> = {
     '@type': 'Physician',
     '@id': `${canonicalUrl}#physician`,
-    name: doctor.name,
+    name: displayDocName,
+    alternateName: doctor.name !== displayDocName ? doctor.name : undefined,
     url: canonicalUrl,
     ...(photo ? { image: photo } : {}),
     medicalSpecialty: specialty,
     description:
       doctor.about ||
-      `Book OPD appointment with ${doctor.name}, ${specialty} at ${clinicName}${loc?.city ? ` in ${loc.city}` : ''}.`,
+      `Book OPD appointment with ${displayDocName}, ${specialty} at ${clinicName}${city ? ` in ${city}` : ''}.`,
     identifier: [
       { '@type': 'PropertyValue', name: 'FlashMedDoctorID', value: doctor.id },
       ...(doctor.doctorCode
@@ -143,6 +154,7 @@ export function buildDoctorJsonLd(
         : []),
     ],
     worksFor: medicalClinicNode,
+    ...(city ? { areaServed: { '@type': 'City', name: city } } : {}),
     ...(doctor.qualifications ? { hasCredential: doctor.qualifications } : {}),
     ...(fee > 0
       ? {
@@ -185,7 +197,7 @@ export function buildDoctorJsonLd(
       : {}),
     potentialAction: {
       '@type': 'ReserveAction',
-      name: `Book Appointment with ${doctor.name}`,
+      name: `Book Appointment with ${displayDocName}`,
       target: {
         '@type': 'EntryPoint',
         urlTemplate: canonicalUrl,
@@ -197,9 +209,31 @@ export function buildDoctorJsonLd(
       },
       result: {
         '@type': 'Reservation',
-        name: `OPD Slot — ${doctor.name}`,
+        name: `OPD Slot — ${displayDocName}`,
       },
     },
+  };
+
+  const faqGraph = {
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: `How to book an appointment with ${displayDocName}${city ? ` in ${city}` : ''}?`,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: `Open ${displayDocName}'s profile on FlashMed (${canonicalUrl}), choose an available OPD date and numbered queue token, verify your phone via OTP, and confirm instantly on web or the FlashMed Android app.`,
+        },
+      },
+      {
+        '@type': 'Question',
+        name: `What is ${displayDocName}'s specialty and consultation fee?`,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: `${displayDocName} is a ${specialty}${doctor.qualifications ? ` (${doctor.qualifications})` : ''}${clinicName ? ` practicing at ${clinicName}` : ''}${fee > 0 ? ` with a consultation fee of ₹${Math.round(fee)}` : ''}.`,
+        },
+      },
+    ],
   };
 
   const breadcrumbGraph = {
@@ -207,12 +241,12 @@ export function buildDoctorJsonLd(
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
       { '@type': 'ListItem', position: 2, name: 'Doctors', item: `${BASE_URL}/doctors` },
-      { '@type': 'ListItem', position: 3, name: doctor.name, item: canonicalUrl },
+      { '@type': 'ListItem', position: 3, name: displayDocName, item: canonicalUrl },
     ],
   };
 
   return {
     '@context': 'https://schema.org',
-    '@graph': [physicianGraph, breadcrumbGraph],
+    '@graph': [physicianGraph, faqGraph, breadcrumbGraph],
   };
 }

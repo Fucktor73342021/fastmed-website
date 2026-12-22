@@ -102,8 +102,10 @@ const ALWAYS_PUBLIC_PREFIXES = [
   '/.well-known/',
 ];
 
-function applySecurityHeaders(res: NextResponse): NextResponse {
-  res.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+function applySecurityHeaders(res: NextResponse, isLocalHttp = false): NextResponse {
+  if (!isLocalHttp) {
+    res.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+  }
   res.headers.set('X-Frame-Options', 'DENY');
   res.headers.set('X-Content-Type-Options', 'nosniff');
   res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -114,7 +116,7 @@ function applySecurityHeaders(res: NextResponse): NextResponse {
   res.headers.set('X-XSS-Protection', '1; mode=block');
   res.headers.set('X-DNS-Prefetch-Control', 'on');
 
-  const csp = [
+  const cspDirectives = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
@@ -125,9 +127,11 @@ function applySecurityHeaders(res: NextResponse): NextResponse {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self' https://*.payu.in https://secure.payu.in https://test.payu.in",
-    'upgrade-insecure-requests',
-  ].join('; ');
-  res.headers.set('Content-Security-Policy', csp);
+  ];
+  if (!isLocalHttp) {
+    cspDirectives.push('upgrade-insecure-requests');
+  }
+  res.headers.set('Content-Security-Policy', cspDirectives.join('; '));
 
   res.headers.delete('X-Powered-By');
   res.headers.delete('Server');
@@ -160,13 +164,17 @@ export default function proxy(req: NextRequest) {
   const ip = getIp(req);
   const ua = req.headers.get('user-agent') || '';
 
+  const host = req.headers.get('host') || '';
+  const isLocalHttp =
+    req.nextUrl.protocol === 'http:' &&
+    (host.startsWith('localhost') || host.startsWith('127.0.0.1'));
+
   if (req.method === 'OPTIONS') {
     const res = new NextResponse(null, { status: 204 });
-    return applySecurityHeaders(handleCors(req, res));
+    return applySecurityHeaders(handleCors(req, res), isLocalHttp);
   }
 
   /* Canonical www -> apex redirect */
-  const host = req.headers.get('host') || '';
   if (host.startsWith('www.')) {
     const url = req.nextUrl.clone();
     url.host = host.replace(/^www\./, '');
@@ -179,7 +187,7 @@ export default function proxy(req: NextRequest) {
     if (pathname.startsWith('/.well-known/')) {
       res.headers.set('Cache-Control', 'public, max-age=3600');
     }
-    return applySecurityHeaders(res);
+    return applySecurityHeaders(res, isLocalHttp);
   }
 
   /* Block vulnerability scanners (preserves Googlebot / Bingbot / WhatsApp) */
@@ -241,12 +249,12 @@ export default function proxy(req: NextRequest) {
       loginUrl.pathname = '/login';
       loginUrl.search = '';
       loginUrl.searchParams.set('redirect', `${pathname}${search || ''}`);
-      return applySecurityHeaders(NextResponse.redirect(loginUrl));
+      return applySecurityHeaders(NextResponse.redirect(loginUrl), isLocalHttp);
     }
   }
 
   const res = NextResponse.next();
-  applySecurityHeaders(res);
+  applySecurityHeaders(res, isLocalHttp);
   handleCors(req, res);
   res.headers.set('X-RateLimit-Limit', String(GLOBAL_LIMIT.max));
   res.headers.set('X-RateLimit-Remaining', String(global.remaining));

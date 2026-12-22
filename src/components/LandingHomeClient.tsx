@@ -12,6 +12,11 @@ import {
   getDoctorInitials,
   type DoctorSummary,
 } from '@/lib/doctorTypes';
+import {
+  FLASHMED_ANDROID_APP_URL,
+  buildDoctorTaxonomy,
+  slugifySeo,
+} from '@/lib/doctorTaxonomy';
 
 interface LandingHomeClientProps {
   initialDoctors: DoctorSummary[];
@@ -22,6 +27,7 @@ export default function LandingHomeClient({ initialDoctors }: LandingHomeClientP
   const { user } = useAuth();
   const [searchInput, setSearchInput] = useState('');
   const [failedPhotoIds, setFailedPhotoIds] = useState<Record<string, boolean>>({});
+  const taxonomy = buildDoctorTaxonomy(initialDoctors);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,7 +88,24 @@ export default function LandingHomeClient({ initialDoctors }: LandingHomeClientP
             </Link>
           </nav>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <a
+              href={FLASHMED_ANDROID_APP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hide-mobile"
+              style={{
+                padding: '9px 14px',
+                borderRadius: 10,
+                background: '#0f172a',
+                color: '#fff',
+                fontSize: 13,
+                fontWeight: 800,
+                textDecoration: 'none',
+              }}
+            >
+              Download Android App
+            </a>
             {user?.uid ? (
               <Link
                 href="/appointments"
@@ -373,7 +396,7 @@ export default function LandingHomeClient({ initialDoctors }: LandingHomeClientP
             {DOCTOR_SPECIALTIES.filter((s) => s !== 'All').map((sp) => (
               <Link
                 key={sp}
-                href={`/doctors?specialty=${encodeURIComponent(sp)}`}
+                href={`/doctors/specialty/${encodeURIComponent(slugifySeo(sp))}`}
                 style={{
                   padding: '10px 16px',
                   borderRadius: 12,
@@ -389,6 +412,94 @@ export default function LandingHomeClient({ initialDoctors }: LandingHomeClientP
               </Link>
             ))}
           </div>
+
+          {taxonomy.cities.length > 0 && (
+            <div style={{ marginTop: 28 }}>
+              <h3 style={{ fontSize: 17, fontWeight: 900, color: '#0f172a', marginBottom: 12 }}>
+                Doctors &amp; Clinics by City
+              </h3>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+                {taxonomy.cities.slice(0, 18).map((c) => (
+                  <Link
+                    key={c.slug}
+                    href={`/doctors/in/${encodeURIComponent(c.slug)}`}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: 999,
+                      background: '#fff',
+                      border: '1px solid #cbd5e1',
+                      color: '#0f172a',
+                      fontSize: 13,
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                    }}
+                  >
+                    Doctors in {c.name} ({c.count})
+                  </Link>
+                ))}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {taxonomy.citySpecialtyPairs.slice(0, 24).map((pair) => (
+                  <Link
+                    key={`${pair.citySlug}-${pair.specialtySlug}`}
+                    href={`/doctors/in/${encodeURIComponent(pair.citySlug)}/${encodeURIComponent(pair.specialtySlug)}`}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 10,
+                      background: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                      color: '#1d4ed8',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      textDecoration: 'none',
+                    }}
+                  >
+                    {pair.specialtyName} in {pair.cityName}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Android App Download Strip */}
+      <section style={{ maxWidth: 1180, margin: '28px auto 0', padding: '0 20px' }}>
+        <div style={{
+          background: 'linear-gradient(135deg, #0f172a, #1e3a8a)',
+          borderRadius: 20,
+          padding: '26px 24px',
+          color: '#fff',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 16,
+        }}>
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 800, color: '#93c5fd', marginBottom: 4 }}>FLASHMED ON GOOGLE PLAY</div>
+            <h2 style={{ fontSize: 21, fontWeight: 900, margin: '0 0 6px' }}>Get the FlashMed Android App</h2>
+            <p style={{ fontSize: 13.5, color: '#cbd5e1', margin: 0 }}>
+              Instant QR OPD check-in, live chamber queue notifications, and saved clinic visits.
+            </p>
+          </div>
+          <a
+            href={FLASHMED_ANDROID_APP_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              padding: '13px 22px',
+              borderRadius: 12,
+              background: '#ffffff',
+              color: '#0f172a',
+              fontSize: 14.5,
+              fontWeight: 900,
+              textDecoration: 'none',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Download the Android App →
+          </a>
         </div>
       </section>
 

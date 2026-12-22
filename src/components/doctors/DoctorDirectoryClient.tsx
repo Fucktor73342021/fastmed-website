@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   DOCTOR_CODE_REGEX,
   DOCTOR_SPECIALTIES,
@@ -13,6 +14,7 @@ import {
   type DoctorPublicProfile,
   type DoctorSummary,
 } from '@/lib/doctorTypes';
+import { matchesDoctorSpecialtySlug } from '@/lib/doctorTaxonomy';
 import DoctorBookingWidget from './DoctorBookingWidget';
 
 interface DoctorDirectoryClientProps {
@@ -222,11 +224,19 @@ export default function DoctorDirectoryClient({
   title = 'Find & Book Verified Doctors',
   subtitle = 'Search specialists by name, symptom, clinic, city, or 10-character Doctor Code',
 }: DoctorDirectoryClientProps) {
+  const urlSearchParams = useSearchParams();
   const [doctors, setDoctors] = useState<DoctorSummary[]>(initialDoctors);
   const [tomorrowDoctors, setTomorrowDoctors] = useState<DoctorSummary[]>([]);
   const [fetchPending, setFetchPending] = useState(initialDoctors.length === 0);
-  const [queryText, setQueryText] = useState(initialQuery);
-  const [specialty, setSpecialty] = useState(initialSpecialty || 'All');
+  const [queryText, setQueryText] = useState(
+    () => initialQuery || urlSearchParams?.get('q') || '',
+  );
+  const [specialty, setSpecialty] = useState(
+    () =>
+      (initialSpecialty && initialSpecialty !== 'All'
+        ? initialSpecialty
+        : urlSearchParams?.get('specialty')) || 'All',
+  );
   const [onlyTomorrow, setOnlyTomorrow] = useState(false);
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locLoading, setLocLoading] = useState(false);
@@ -312,12 +322,8 @@ export default function DoctorDirectoryClient({
     const isCode = DOCTOR_CODE_REGEX.test(queryText.trim());
 
     return source.filter((d) => {
-      if (specialty !== 'All') {
-        const sp = String(d.specialty || '').toLowerCase();
-        const extra = Array.isArray(d.specialties) ? d.specialties.join(' ').toLowerCase() : '';
-        if (!sp.includes(specialty.toLowerCase()) && !extra.includes(specialty.toLowerCase())) {
-          return false;
-        }
+      if (specialty !== 'All' && !matchesDoctorSpecialtySlug(d, specialty)) {
+        return false;
       }
       if (!qLow) return true;
       if (isCode) {
@@ -326,6 +332,7 @@ export default function DoctorDirectoryClient({
       const haystack = [
         d.name,
         d.specialty,
+        ...(Array.isArray(d.specialties) ? d.specialties : []),
         d.qualifications,
         d.clinicName,
         d.facilityName,
@@ -336,8 +343,22 @@ export default function DoctorDirectoryClient({
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
+
+      if (haystack.includes(qLow)) return true;
+
+      // Multi-term natural query support (e.g. "best dentist in dhuliyan")
+      const STOP = new Set(['best', 'top', 'good', 'in', 'at', 'near', 'me', 'the', 'for', 'doctor', 'doctors', 'dr', 'flashmed']);
+      const tokens = qLow.split(/\s+/).filter((t) => t.length >= 2 && !STOP.has(t));
+      if (tokens.length > 0 && tokens.every((tok) => {
+        if (haystack.includes(tok) || matchesDoctorSpecialtySlug(d, tok)) return true;
+        const symSpec = matchSymptomSpecialty(tok);
+        return symSpec ? matchesDoctorSpecialtySlug(d, symSpec) : false;
+      })) {
+        return true;
+      }
+
       const matchedSpec = matchSymptomSpecialty(qLow);
-      return haystack.includes(qLow) || (matchedSpec ? String(d.specialty || '').toLowerCase().includes(matchedSpec.toLowerCase()) : false);
+      return matchedSpec ? matchesDoctorSpecialtySlug(d, matchedSpec) : false;
     });
   }, [doctors, onlyTomorrow, queryText, specialty, tomorrowDoctors]);
 
