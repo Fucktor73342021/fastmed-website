@@ -2,16 +2,19 @@ import React from 'react';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Find Doctors, Pharmacies & Clinics Near You — FlashMed',
+  title: 'Search Doctors & Clinics Near You — Book OPD Online',
   description:
-    'Search doctors by specialty, find verified pharmacies, book clinics, discover labs and hospitals near you. View full profiles and book instantly on FlashMed.',
+    'Search verified doctors by name, specialty, symptoms, clinic location, or Doctor Code. Book confirmed OPD tokens directly online on FlashMed.',
   keywords: [
-    'find doctor near me', 'book doctor online', 'pharmacy near me',
-    'clinic booking', 'diagnostic lab', 'hospital', 'FlashMed',
+    'search doctor online',
+    'find doctor near me',
+    'book clinic appointment',
+    'OPD token booking',
+    'FlashMed doctor search',
   ],
   openGraph: {
-    title: 'Find Healthcare Providers — FlashMed',
-    description: 'Search & book doctors, pharmacies, clinics, labs and hospitals near you.',
+    title: 'Search Doctors & Clinics — FlashMed',
+    description: 'Find verified doctors and book instant OPD slots online.',
     url: 'https://flashmed.in/search',
     siteName: 'FlashMed',
     type: 'website',

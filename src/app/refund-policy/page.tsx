@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Refund & Payment Policy — FlashMed',
@@ -7,12 +7,12 @@ export const metadata: Metadata = {
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <div style={{ marginBottom: 28 }}>
-    <h2 style={{ fontSize: 17, fontWeight: 700, color: '#059669', marginBottom: 10, marginTop: 0 }}>{title}</h2>
+    <h2 style={{ fontSize: 17, fontWeight: 700, color: '#1a6bcc', marginBottom: 10, marginTop: 0 }}>{title}</h2>
     {children}
   </div>
 );
 const Bullet = ({ children }: { children: React.ReactNode }) => (
-  <p style={{ marginBottom: 8, lineHeight: 1.75, paddingLeft: 16, borderLeft: '2px solid rgba(5,150,105,0.2)', color: '#D1D5DB', fontSize: 14 }}>{children}</p>
+  <p style={{ marginBottom: 8, lineHeight: 1.75, paddingLeft: 16, borderLeft: '2px solid rgba(26,107,204,0.18)', color: '#D1D5DB', fontSize: 14 }}>{children}</p>
 );
 const Bold = ({ children }: { children: React.ReactNode }) => (
   <strong style={{ color: '#F9FAFB', fontWeight: 700 }}>{children}</strong>
@@ -24,8 +24,8 @@ export default function RefundPolicy() {
       <div style={{ maxWidth: 800, margin: '0 auto', padding: '0 20px' }}>
         <div style={{ textAlign: 'center', padding: '48px 0 36px' }}>
           <a href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, marginBottom: 28, textDecoration: 'none' }}>
-            <div style={{ width: 36, height: 36, background: 'linear-gradient(135deg,#059669,#047857)', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>💊</div>
-            <span style={{ fontSize: 22, fontWeight: 900, background: 'linear-gradient(135deg,#059669,#34D399)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>FlashMed</span>
+            <div style={{ width: 36, height: 36, background: 'linear-gradient(135deg,#1a6bcc,#145bb3)', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>💊</div>
+            <span style={{ fontSize: 22, fontWeight: 900, background: 'linear-gradient(135deg,#1a6bcc,#00aaaa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>FlashMed</span>
           </a>
           <h1 style={{ fontSize: 30, fontWeight: 900, color: '#F9FAFB', marginBottom: 8, marginTop: 0 }}>Refund &amp; Payment Policy</h1>
           <p style={{ fontSize: 13, color: '#6B7280', margin: 0 }}>
@@ -90,7 +90,7 @@ export default function RefundPolicy() {
         </div>
 
         <div style={{ textAlign: 'center', marginTop: 32 }}>
-          <a href="/" style={{ color: '#059669', textDecoration: 'none', fontSize: 14, fontWeight: 600 }}>← Back to Home</a>
+          <a href="/" style={{ color: '#1a6bcc', textDecoration: 'none', fontSize: 14, fontWeight: 600 }}>← Back to Home</a>
         </div>
       </div>
     </div>

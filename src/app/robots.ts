@@ -5,27 +5,26 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        // Explicitly allow all public content pages so Googlebot indexes them
         allow: [
           '/',
+          '/doctors',
+          '/doctors/',
+          '/search',
           '/articles',
-          '/articles/*',
+          '/articles/',
           '/vlogs',
-          '/vlogs/*',
           '/faqs',
-          '/faqs/*',
-          '/login',
-          '/register',
-          '/forgot-password',
           '/privacy-policy',
           '/terms-and-conditions',
           '/refund-policy',
           '/rider-privacy-policy',
           '/delete-account',
+          '/.well-known/assetlinks.json',
         ],
-        // Block authenticated/private pages only
         disallow: [
+          '/api/',
           '/home',
+          '/appointments',
           '/orders',
           '/doctor',
           '/blood-sos',
@@ -34,11 +33,12 @@ export default function robots(): MetadataRoute.Robots {
           '/referral',
           '/subscription',
           '/notifications',
-          '/api/',
+          '/login',
+          '/register',
+          '/forgot-password',
         ],
       },
     ],
     sitemap: 'https://flashmed.in/sitemap.xml',
-    host: 'https://flashmed.in',
   };
 }

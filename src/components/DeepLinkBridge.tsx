@@ -63,7 +63,7 @@ interface Props {
   intentPath: string;
 }
 
-export default function DeepLinkBridge({ type, id }: Props) {
+export default function DeepLinkBridge({ type, id, intentPath }: Props) {
   const prefix = SHORT_PREFIX[type];
   const safeId = encodeURIComponent(id);
 
@@ -74,19 +74,24 @@ export default function DeepLinkBridge({ type, id }: Props) {
 
   // ── The intent:// URL ─────────────────────────────────────────────
   // Chrome on Android parses this when user taps the anchor:
-  //   scheme=flashmed → data URI becomes: flashmed://d/{id}
+  //   scheme=flashmed → data URI becomes: flashmed://{intentPath}
   //   package=in.flashmed.app → only our app can handle it
   //   browser_fallback_url → Play Store if app not installed
   //
-  // React Navigation DEEP_LINK_CONFIG handles flashmed://d/{id}:
-  //   → DoctorProfile screen with param doctorId={id}  ✅
-  //   → ClinicProfile screen with param facilityUid={id}  ✅
-  //   → PharmacyProfile screen with param pharmacyUid={id}  ✅
+  // React Navigation DEEP_LINK_CONFIG handles:
+  //   flashmed://d/{id}        → DoctorProfile (DoctorDeepLinkAdapter)  ✅
+  //   flashmed://book/d/{id}   → DoctorQRBook  (QRBookingScreen)         ✅
+  //   flashmed://c/{id}        → ClinicProfile                           ✅
+  //   flashmed://p/{id}        → PharmacyProfile                         ✅
+  //
+  // intentPath overrides the default prefix/id so each route can open
+  // the correct screen in the app (e.g. QRBookingScreen vs DoctorProfile).
   // ─────────────────────────────────────────────────────────────────
-  const intentUrl = `intent://${prefix}/${safeId}#Intent;scheme=flashmed;package=${PACKAGE_NAME};S.browser_fallback_url=${encodeURIComponent(playUrl)};end`;
+  const deepPath = intentPath ?? `${prefix}/${safeId}`;
+  const intentUrl = `intent://${deepPath}#Intent;scheme=flashmed;package=${PACKAGE_NAME};S.browser_fallback_url=${encodeURIComponent(playUrl)};end`;
 
   // Custom scheme for non-Chrome browsers
-  const customUrl = `flashmed://${prefix}/${safeId}`;
+  const customUrl = `flashmed://${deepPath}`;
 
   return (
     <html lang="en">
@@ -162,7 +167,7 @@ export default function DeepLinkBridge({ type, id }: Props) {
 
             {/* URL preview */}
             <div className="url-preview">
-              flashmed.in/{prefix}/{id.slice(0, 22)}{id.length > 22 ? '…' : ''}
+              flashmed.in/{deepPath.slice(0, 30)}{deepPath.length > 30 ? '…' : ''}
             </div>
 
           </div>

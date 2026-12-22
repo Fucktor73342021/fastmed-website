@@ -1,35 +1,28 @@
 import { NextRequest } from 'next/server';
-import { proxyToBackend, jsonError } from '@/lib/proxy';
+import { proxyToBackend, jsonError, forwardJson } from '@/lib/proxy';
 
 export const runtime = 'edge';
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { phone, purpose } = body;
+    const body = await req.json().catch(() => ({}));
+    const rawPhone = String(body?.phone || '').replace(/\D/g, '').slice(-10);
+    const mode = body?.mode ? String(body.mode) : undefined;
+    const purpose = body?.purpose ? String(body.purpose) : 'login';
 
-    if (!phone || !/^\d{10}$/.test(String(phone).trim())) {
-      return jsonError('Invalid phone number', 400);
-    }
-    const validPurposes = ['login', 'register', 'forgot_password'];
-    if (!validPurposes.includes(purpose)) {
-      return jsonError('Invalid purpose', 400);
+    if (!/^\d{10}$/.test(rawPhone)) {
+      return jsonError('Please enter a valid 10-digit mobile number', 400);
     }
 
     const upstream = await proxyToBackend({
       path: '/api/auth/send-otp',
       method: 'POST',
-      body: { phone: String(phone).trim(), purpose },
+      body: { phone: rawPhone, mode: mode || 'login', purpose },
     });
 
-    const data = await upstream.json().catch(() => ({ error: 'Failed to send OTP' }));
-    return new Response(JSON.stringify(data), {
-      status: upstream.status,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  } catch (err: any) {
-    if (err?.name === 'AbortError') return jsonError('Request timed out', 504);
+    return forwardJson(upstream, 'Failed to send OTP');
+  } catch (err: unknown) {
+    if (err instanceof Error && err.name === 'AbortError') return jsonError('Request timed out', 504);
     return jsonError('Internal server error', 500);
   }
 }
-

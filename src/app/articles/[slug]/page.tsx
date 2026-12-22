@@ -1,4 +1,4 @@
-import { Metadata } from 'next';
+﻿import { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 
@@ -104,7 +104,7 @@ function applyLinkedWords(html: string, keywords?: { word: string; url: string }
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
-  pharmacy: '#059669', doctor: '#2563eb', lab: '#7c3aed',
+  pharmacy: '#1a6bcc', doctor: '#2563eb', lab: '#7c3aed',
   health: '#dc2626', wellness: '#d97706', general: '#64748b',
 };
 

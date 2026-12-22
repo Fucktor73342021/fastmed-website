@@ -1,24 +1,94 @@
-import { redirect } from 'next/navigation';
-import DeepLinkBridge from '@/components/DeepLinkBridge';
+import React from 'react';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { fetchDoctorProfileSSR } from '@/lib/doctorServer';
+import { buildDoctorJsonLd, buildDoctorMetadata } from '@/lib/doctorSeo';
+import { safeJsonLd } from '@/lib/doctorTypes';
+import DoctorProfileView from '@/components/doctors/DoctorProfileView';
 
-interface Props {
+export const revalidate = 60;
+
+interface PageProps {
   params: Promise<{ id: string }>;
 }
 
-export default async function DoctorDeepLink({ params }: Props) {
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
+  const { doctor } = await fetchDoctorProfileSSR(id, 60);
+  if (!doctor) {
+    return {
+      title: 'Doctor Profile — Book Online',
+      description: 'View doctor profile, OPD schedule, and book your appointment online on FlashMed.',
+      robots: { index: false, follow: true },
+    };
+  }
+  return buildDoctorMetadata(doctor, { isCanonicalPage: false });
+}
 
-  // UUID / Firestore doc IDs: alphanumeric + hyphen + underscore
-  if (!id || !/^[a-zA-Z0-9_\-]{1,128}$/.test(id)) {
-    redirect('/');
+export default async function DoctorShareLinkPage({ params }: PageProps) {
+  const { id } = await params;
+  const { doctor, clinics } = await fetchDoctorProfileSSR(id, 60);
+
+  if (!doctor) {
+    return (
+      <div style={{
+        minHeight: '100vh',
+        background: '#f8fafc',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 24,
+      }}>
+        <div style={{
+          maxWidth: 440,
+          width: '100%',
+          background: '#fff',
+          borderRadius: 20,
+          border: '1px solid #e2e8f0',
+          padding: 28,
+          textAlign: 'center',
+        }}>
+          <div style={{ fontSize: 44, marginBottom: 12 }}>🩺</div>
+          <h1 style={{ fontSize: 20, fontWeight: 900, color: '#0f172a', marginBottom: 8 }}>
+            Doctor profile unavailable
+          </h1>
+          <p style={{ fontSize: 14, color: '#64748b', lineHeight: 1.55, marginBottom: 20 }}>
+            This doctor link may be outdated or inactive. Search our verified directory to find active clinics near you.
+          </p>
+          <Link
+            href="/doctors"
+            style={{
+              display: 'block',
+              padding: '12px 18px',
+              borderRadius: 12,
+              background: '#1a6bcc',
+              color: '#fff',
+              fontWeight: 800,
+              textDecoration: 'none',
+            }}
+          >
+            Browse All Doctors →
+          </Link>
+        </div>
+      </div>
+    );
   }
 
+  const structuredData = buildDoctorJsonLd(doctor, clinics);
+
   return (
-    <DeepLinkBridge
-      type="doctor"
-      id={id}
-      ctaLabel="Book this doctor on FlashMed"
-      intentPath={`d/${id}`}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(structuredData) }}
+      />
+      <DoctorProfileView
+        doctor={doctor}
+        clinics={clinics}
+        autoBook={false}
+        isDeepLinkRoute={true}
+        canonicalSlugId={doctor.id}
+      />
+    </>
   );
 }

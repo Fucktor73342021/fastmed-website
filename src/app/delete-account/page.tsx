@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useRef } from 'react';
 
@@ -174,8 +174,8 @@ export default function DeleteAccountPage() {
   const Logo = () => (
     <div style={{ textAlign: 'center', marginBottom: 28 }}>
       <a href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
-        <div style={{ width: 36, height: 36, background: 'linear-gradient(135deg,#059669,#047857)', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>💊</div>
-        <span style={{ fontSize: 22, fontWeight: 900, background: 'linear-gradient(135deg,#059669,#34D399)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>FlashMed</span>
+        <div style={{ width: 36, height: 36, background: 'linear-gradient(135deg,#1a6bcc,#145bb3)', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>💊</div>
+        <span style={{ fontSize: 22, fontWeight: 900, background: 'linear-gradient(135deg,#1a6bcc,#00aaaa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>FlashMed</span>
       </a>
     </div>
   );
@@ -286,7 +286,7 @@ export default function DeleteAccountPage() {
           </div>
 
           <div style={{ textAlign: 'center', marginTop: 20, color: '#4B5563', fontSize: 12 }}>
-            Need help? <a href="mailto:support@flashmed.in" style={{ color: '#059669', textDecoration: 'none' }}>support@flashmed.in</a> · +91 9144150105
+            Need help? <a href="mailto:support@flashmed.in" style={{ color: '#1a6bcc', textDecoration: 'none' }}>support@flashmed.in</a> · +91 9144150105
           </div>
         </div>
       </div>
@@ -401,7 +401,7 @@ export default function DeleteAccountPage() {
           </div>
 
           <div style={{ textAlign: 'center', marginTop: 20, color: '#4B5563', fontSize: 12 }}>
-            Need help? <a href="mailto:support@flashmed.in" style={{ color: '#059669', textDecoration: 'none' }}>support@flashmed.in</a>
+            Need help? <a href="mailto:support@flashmed.in" style={{ color: '#1a6bcc', textDecoration: 'none' }}>support@flashmed.in</a>
           </div>
         </div>
       </div>
@@ -429,7 +429,7 @@ export default function DeleteAccountPage() {
               href="/"
               style={{
                 display: 'inline-block',
-                background: 'linear-gradient(135deg,#059669,#047857)',
+                background: 'linear-gradient(135deg,#1a6bcc,#145bb3)',
                 color: '#fff', textDecoration: 'none',
                 borderRadius: 12, padding: '13px 32px',
                 fontSize: 15, fontWeight: 800,

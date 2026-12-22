@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import React from 'react';
 
 export default function GlobalError({
@@ -21,7 +21,7 @@ export default function GlobalError({
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
             <button
               onClick={reset}
-              style={{ background: 'linear-gradient(135deg, #059669, #047857)', color: 'white', border: 'none', borderRadius: 12, padding: '14px 28px', fontWeight: 800, cursor: 'pointer', fontSize: 15 }}
+              style={{ background: 'linear-gradient(135deg, #1a6bcc, #145bb3)', color: 'white', border: 'none', borderRadius: 12, padding: '14px 28px', fontWeight: 800, cursor: 'pointer', fontSize: 15 }}
             >
               Try Again
             </button>

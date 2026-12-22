@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 
@@ -85,7 +85,7 @@ export default async function FaqsPage() {
       }}>
         <div style={{ maxWidth: 1200, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 64 }}>
           <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
-            <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg, #059669, #047857)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>💊</div>
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg, #1a6bcc, #145bb3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>💊</div>
             <span style={{ fontWeight: 900, fontSize: 20, color: '#fff' }}>FlashMed</span>
           </Link>
           <nav style={{ display: 'flex', gap: 24 }}>
@@ -186,14 +186,14 @@ export default async function FaqsPage() {
         {/* CTA */}
         <div style={{
           marginTop: 64, padding: 32, borderRadius: 16,
-          background: 'linear-gradient(135deg, rgba(5,150,105,0.1), rgba(4,120,87,0.05))',
-          border: '1px solid rgba(5,150,105,0.2)', textAlign: 'center',
+          background: 'linear-gradient(135deg, rgba(5,150,105,0.1), rgba(20,91,179,0.05))',
+          border: '1px solid rgba(26,107,204,0.18)', textAlign: 'center',
         }}>
           <h3 style={{ fontSize: 20, fontWeight: 700, color: '#fff', margin: '0 0 8px' }}>Still have questions?</h3>
           <p style={{ color: '#94a3b8', fontSize: 14, margin: '0 0 20px' }}>Our support team is available 24/7 through the FlashMed app.</p>
           <Link href="/" style={{
             display: 'inline-block', padding: '12px 28px',
-            background: 'linear-gradient(135deg, #059669, #047857)',
+            background: 'linear-gradient(135deg, #1a6bcc, #145bb3)',
             color: '#fff', borderRadius: 10, textDecoration: 'none',
             fontWeight: 700, fontSize: 15,
           }}>

@@ -1,119 +1,223 @@
 'use client';
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { auth } from '../lib/firebase';
+import { signInWithCustomToken, signOut } from 'firebase/auth';
 import { setToken, clearToken } from '../lib/api';
 
-interface UserData {
+export interface UserData {
   uid: string;
   name: string;
   phone: string;
-  phoneNumber?: string;
   email?: string;
-  role?: string;
-  token?: string;
-  firebaseToken?: string;
-  referralCode?: string;
-  homeAddress?: AddressData;
-  workAddress?: AddressData;
-  otherAddress?: AddressData;
-  defaultAddress?: string;
-  age?: string;
+  age?: string | number | null;
   gender?: string;
   bloodGroup?: string;
+  role?: string;
+  token?: string;
+  firebaseToken?: string | null;
+  isSubscribed?: boolean;
+  subscriptionExpiresAt?: string | null;
+  referralCode?: string;
+  homeAddress?: Record<string, string>;
+  workAddress?: Record<string, string>;
+  otherAddress?: Record<string, string>;
+  defaultAddress?: string;
+  savedLocation?: { lat: number; lng: number; address?: string };
 }
 
-interface AddressData {
-  name?: string;
-  phone?: string;
-  houseNo?: string;
-  locality?: string;
-  landmark?: string;
-  pinCode?: string;
-  district?: string;
-  state?: string;
-  coordinates?: { latitude: number; longitude: number } | null;
+interface AuthSessionPayload {
+  token: string;
+  user: Partial<UserData> & { uid: string };
+  firebaseToken?: string | null;
 }
 
 interface AuthContextType {
   user: UserData | null;
-  isLoading: boolean;
-  setUser: (user: UserData | null) => void;
-  logout: () => void;
+  setUser: (u: UserData | null) => void;
+  applyAuthSession: (payload: AuthSessionPayload) => Promise<UserData>;
+  refreshUser: () => Promise<UserData | null>;
+  loading: boolean;
+  logout: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextType | null>(null);
+const AuthContext = createContext<AuthContextType>({
+  user: null,
+  setUser: () => {},
+  applyAuthSession: async (p) => ({ ...p.user, name: p.user.name || 'Patient', phone: p.user.phone || '', token: p.token }),
+  refreshUser: async () => null,
+  loading: true,
+  logout: async () => {},
+});
 
-/** Sign into Firebase Auth with custom token so Firestore security rules pass.
- *  Uses dynamic import so Firebase is never evaluated server-side. */
-async function signInToFirebase(firebaseToken?: string) {
-  if (!firebaseToken || typeof window === 'undefined') return;
+function writeLocalUser(next: UserData) {
   try {
-    const { auth } = await import('../lib/firebase');
-    const { signInWithCustomToken } = await import('firebase/auth');
-    if (auth) await signInWithCustomToken(auth, firebaseToken);
-  } catch (e) {
-    console.warn('[Auth] signInWithCustomToken failed (non-fatal):', e);
+    const safeCopy = { ...next };
+    // Keep lightweight cached user object for immediate UI paint
+    localStorage.setItem('fm_user', JSON.stringify(safeCopy));
+  } catch {
+    // non-fatal
   }
 }
 
-/** Sign out of Firebase Auth */
-async function signOutFirebase() {
-  if (typeof window === 'undefined') return;
-  try {
-    const { auth } = await import('../lib/firebase');
-    const { signOut } = await import('firebase/auth');
-    if (auth) await signOut(auth);
-  } catch { /* ignore */ }
-}
-
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUserState] = useState<UserData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const ensureFirebaseSession = useCallback(async (customToken?: string | null) => {
+    if (typeof window === 'undefined' || !auth) return;
     try {
-      const stored = localStorage.getItem('fm_user');
-      const token = localStorage.getItem('fm_token');
-      if (stored && token) {
-        const userData = JSON.parse(stored) as UserData;
-        setUserState(userData);
-        // Re-sign into Firebase on session restore
-        if (userData.firebaseToken) {
-          signInToFirebase(userData.firebaseToken);
+      if (customToken) {
+        await signInWithCustomToken(auth, customToken);
+        return;
+      }
+      if (!auth.currentUser) {
+        const res = await fetch('/api/proxy/auth/firebase-token', { credentials: 'include' });
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          if (data?.firebaseToken) {
+            await signInWithCustomToken(auth, data.firebaseToken);
+          }
         }
       }
-    } catch { /* ignore */ }
-    setIsLoading(false);
+    } catch {
+      // Non-fatal: REST booking & queue polling continue without Firestore client token
+    }
   }, []);
 
-  const setUser = (userData: UserData | null) => {
-    setUserState(userData);
-    if (userData) {
-      localStorage.setItem('fm_user', JSON.stringify(userData));
-      if (userData.token) setToken(userData.token);
-      // Sign into Firebase so Firestore rules pass
-      if (userData.firebaseToken) {
-        signInToFirebase(userData.firebaseToken);
+  const refreshUser = useCallback(async (): Promise<UserData | null> => {
+    try {
+      const res = await fetch('/api/proxy/auth/me', {
+        method: 'GET',
+        credentials: 'include',
+        headers: localStorage.getItem('fm_token')
+          ? { Authorization: `Bearer ${localStorage.getItem('fm_token')}` }
+          : undefined,
+      });
+      if (!res.ok) {
+        if (res.status === 401) {
+          clearToken();
+          setUserState(null);
+        }
+        return null;
       }
+      const data = await res.json().catch(() => null);
+      const meUser = data?.user;
+      if (!meUser?.uid) return null;
+
+      const token = localStorage.getItem('fm_token') || '';
+      const merged: UserData = {
+        uid: meUser.uid,
+        name: meUser.name || 'Patient',
+        phone: meUser.phone || '',
+        email: meUser.email,
+        age: meUser.age,
+        gender: meUser.gender,
+        bloodGroup: meUser.bloodGroup,
+        role: meUser.role,
+        isSubscribed: Boolean(meUser.isSubscribed),
+        subscriptionExpiresAt: meUser.subscriptionExpiresAt || null,
+        referralCode: meUser.referralCode,
+        homeAddress: meUser.homeAddress,
+        workAddress: meUser.workAddress,
+        otherAddress: meUser.otherAddress,
+        defaultAddress: meUser.defaultAddress,
+        token: token || undefined,
+      };
+      writeLocalUser(merged);
+      setUserState(merged);
+      void ensureFirebaseSession(null);
+      return merged;
+    } catch {
+      return null;
+    }
+  }, [ensureFirebaseSession]);
+
+  useEffect(() => {
+    let active = true;
+    const hydrate = async () => {
+      try {
+        const storedUserRaw = localStorage.getItem('fm_user');
+        const storedToken = localStorage.getItem('fm_token');
+        if (storedUserRaw && storedToken) {
+          const parsed = JSON.parse(storedUserRaw) as UserData;
+          if (parsed?.uid && active) {
+            setUserState({ ...parsed, token: storedToken });
+            // Ensure cookie is present if localStorage was restored cleanly
+            setToken(storedToken);
+          }
+        }
+        // Always silently verify cookie / server session when mounted
+        if (storedToken || (typeof document !== 'undefined' && document.cookie.includes('fm_token='))) {
+          await refreshUser();
+        }
+      } catch {
+        clearToken();
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void hydrate();
+    return () => {
+      active = false;
+    };
+  }, [refreshUser]);
+
+  const setUser = useCallback((u: UserData | null) => {
+    setUserState(u);
+    if (u) {
+      if (u.token) setToken(u.token);
+      writeLocalUser(u);
     } else {
       clearToken();
     }
-  };
+  }, []);
 
-  const logout = () => {
-    setUserState(null);
+  const applyAuthSession = useCallback(
+    async (payload: AuthSessionPayload): Promise<UserData> => {
+      const nextUser: UserData = {
+        uid: payload.user.uid,
+        name: payload.user.name || 'Patient',
+        phone: payload.user.phone || '',
+        email: payload.user.email,
+        age: payload.user.age,
+        gender: payload.user.gender,
+        bloodGroup: payload.user.bloodGroup,
+        role: payload.user.role || 'customer',
+        isSubscribed: Boolean(payload.user.isSubscribed),
+        subscriptionExpiresAt: payload.user.subscriptionExpiresAt || null,
+        token: payload.token,
+        firebaseToken: payload.firebaseToken || null,
+      };
+      setToken(payload.token);
+      writeLocalUser(nextUser);
+      setUserState(nextUser);
+      await ensureFirebaseSession(payload.firebaseToken || null);
+      return nextUser;
+    },
+    [ensureFirebaseSession],
+  );
+
+  const logout = useCallback(async () => {
+    try {
+      await fetch('/api/proxy/auth/logout', { method: 'POST', credentials: 'include' });
+    } catch {
+      // non-fatal
+    }
+    try {
+      await signOut(auth);
+    } catch {
+      // non-fatal
+    }
     clearToken();
-    signOutFirebase();
-  };
+    setUserState(null);
+  }, []);
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, setUser, logout }}>
+    <AuthContext.Provider value={{ user, setUser, applyAuthSession, refreshUser, loading, logout }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
-export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
-  return ctx;
-}
+export const useAuth = () => useContext(AuthContext);

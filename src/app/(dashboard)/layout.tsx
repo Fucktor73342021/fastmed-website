@@ -1,20 +1,23 @@
 'use client';
+
 import React, { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
 import AppShell from '../../components/Layout/AppShell';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { user, isLoading } = useAuth();
+  const { user, loading } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
-    if (!isLoading && !user) {
-      router.replace('/login');
+    if (!loading && !user) {
+      const target = pathname ? `?redirect=${encodeURIComponent(pathname)}` : '';
+      router.replace(`/login${target}`);
     }
-  }, [user, isLoading, router]);
+  }, [user, loading, router, pathname]);
 
-  if (isLoading) {
+  if (loading) {
     return (
       <div style={{
         minHeight: '100vh',
@@ -24,7 +27,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         background: 'var(--color-bg)',
       }}>
         <div className="loading-card" style={{ width: 240 }}>
-          <div style={{ fontSize: 40 }}>💊</div>
+          <div style={{ fontSize: 38 }}>🩺</div>
           <div className="spinner spinner-lg" />
           <p style={{ color: 'var(--color-text-muted)', fontSize: 14, fontWeight: 600 }}>Loading FlashMed…</p>
         </div>

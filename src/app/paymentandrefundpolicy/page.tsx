@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Payment & Refund Policy — FlashMed',
@@ -27,10 +27,10 @@ export default function PaymentAndRefundPolicy() {
       <div style={{ maxWidth: 800, margin: '0 auto', padding: '0 20px' }}>
         <div style={{ textAlign: 'center', padding: '48px 0 36px' }}>
           <a href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, marginBottom: 28, textDecoration: 'none' }}>
-            <div style={{ width: 36, height: 36, background: 'linear-gradient(135deg,#059669,#047857)', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>💊</div>
-            <span style={{ fontSize: 22, fontWeight: 900, background: 'linear-gradient(135deg,#059669,#34D399)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>FlashMed</span>
+            <div style={{ width: 36, height: 36, background: 'linear-gradient(135deg,#1a6bcc,#145bb3)', borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>💊</div>
+            <span style={{ fontSize: 22, fontWeight: 900, background: 'linear-gradient(135deg,#1a6bcc,#00aaaa)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>FlashMed</span>
           </a>
-          <h1 style={{ fontSize: 20, fontWeight: 900, color: '#059669', marginBottom: 4, marginTop: 0 }}>FLASHMED™ PAYMENT &amp; REFUND POLICY</h1>
+          <h1 style={{ fontSize: 20, fontWeight: 900, color: '#1a6bcc', marginBottom: 4, marginTop: 0 }}>FLASHMED™ PAYMENT &amp; REFUND POLICY</h1>
           <p style={{ fontSize: 12, color: '#9CA3AF', lineHeight: '18px', margin: 0 }}>
             CIN: U73100WB2026PTC276243 | UDYAM: WB-13-0148760 | Effective Date: 20 May 2026 | Version 3.0<br />
             FlashMed™ is a product of Flashverse Labs Private Limited<br />
@@ -141,7 +141,7 @@ export default function PaymentAndRefundPolicy() {
         </div>
 
         <div style={{ textAlign: 'center', marginTop: 32 }}>
-          <a href="/" style={{ color: '#059669', textDecoration: 'none', fontSize: 14, fontWeight: 600 }}>← Back to Home</a>
+          <a href="/" style={{ color: '#1a6bcc', textDecoration: 'none', fontSize: 14, fontWeight: 600 }}>← Back to Home</a>
         </div>
       </div>
     </div>

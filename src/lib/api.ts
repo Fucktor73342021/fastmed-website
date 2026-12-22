@@ -1,90 +1,92 @@
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api.flashmed.in';
-const TIMEOUT_MS = 15000;
+/**
+ * FlashMed Web API Client
+ * Routes client calls through same-origin /api/proxy/* so HttpOnly session cookies,
+ * strict origin security, and edge caching work uniformly across every browser.
+ */
 
-function getToken(): string | null {
+export function getToken(): string | null {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem('fm_token');
+  try {
+    return localStorage.getItem('fm_token');
+  } catch {
+    return null;
+  }
 }
 
 export function setToken(token: string) {
-  localStorage.setItem('fm_token', token);
-  // Also set a cookie so the edge middleware auth guard can read it
-  const secure = location.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `fm_token=${encodeURIComponent(token)}; Path=/; SameSite=Lax; Max-Age=604800${secure}`;
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem('fm_token', token);
+    const isHttps = window.location.protocol === 'https:';
+    document.cookie = [
+      `fm_token=${encodeURIComponent(token)}`,
+      'path=/',
+      'max-age=2592000',
+      'SameSite=Lax',
+      isHttps ? 'Secure' : '',
+    ].filter(Boolean).join('; ');
+  } catch {
+    // non-fatal
+  }
 }
 
 export function clearToken() {
-  localStorage.removeItem('fm_token');
-  localStorage.removeItem('fm_user');
-  // Clear the cookie too
-  document.cookie = 'fm_token=; Path=/; Max-Age=0; SameSite=Lax';
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem('fm_token');
+    localStorage.removeItem('fm_user');
+    document.cookie = 'fm_token=; path=/; max-age=0; SameSite=Lax';
+  } catch {
+    // non-fatal
+  }
 }
 
-async function request<T>(
+export async function apiRequest<T = Record<string, unknown>>(
   path: string,
-  options: RequestInit = {},
-  requireAuth = true
+  options: RequestInit & { rawBody?: boolean } = {},
 ): Promise<T> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const token = getToken();
+  const headers: Record<string, string> = {};
 
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...(options.headers as Record<string, string> || {}),
-  };
-
-  if (requireAuth) {
-    const token = getToken();
-    if (token) headers['Authorization'] = `Bearer ${token}`;
+  if (!options.rawBody && options.body && !(options.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  if (options.headers) {
+    Object.assign(headers, options.headers as Record<string, string>);
   }
 
+  const normalizedPath = path.startsWith('/api/proxy')
+    ? path
+    : path.startsWith('/api/')
+      ? `/api/proxy${path.slice(4)}`
+      : `/api/proxy${path.startsWith('/') ? path : `/${path}`}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 22_000);
+
   try {
-    const res = await fetch(`${BASE_URL}${path}`, {
+    const res = await fetch(normalizedPath, {
       ...options,
       headers,
-      signal: controller.signal,
+      credentials: 'include',
+      signal: options.signal ?? controller.signal,
     });
-    clearTimeout(timer);
 
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || data.message || `Server error ${res.status}`);
+    if (!res.ok) {
+      const msg = (data && (data.error || data.message)) || `Error ${res.status}`;
+      const err = new Error(msg) as Error & { status?: number; code?: string; retryAfter?: number; data?: unknown };
+      err.status = res.status;
+      err.code = data?.code;
+      err.retryAfter = data?.retryAfter;
+      err.data = data;
+      throw err;
+    }
     return data as T;
-  } catch (err: unknown) {
+  } finally {
     clearTimeout(timer);
-    if (err instanceof Error && err.name === 'AbortError') throw new Error('Request timed out. Please check your connection.');
-    throw err;
   }
 }
-
-export async function uploadPrescription(file: File, token: string): Promise<{ prescriptionUri: string }> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 30000);
-  const formData = new FormData();
-  formData.append('file', file);
-  try {
-    const res = await fetch(`${BASE_URL}/api/prescriptions/upload`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      body: formData,
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Upload failed');
-    return data;
-  } catch (err) {
-    clearTimeout(timer);
-    throw err;
-  }
-}
-
-export const api = {
-  get: <T>(path: string, auth = true) => request<T>(path, { method: 'GET' }, auth),
-  post: <T>(path: string, body: unknown, auth = true) =>
-    request<T>(path, { method: 'POST', body: JSON.stringify(body) }, auth),
-  put: <T>(path: string, body: unknown, auth = true) =>
-    request<T>(path, { method: 'PUT', body: JSON.stringify(body) }, auth),
-  delete: <T>(path: string, auth = true) => request<T>(path, { method: 'DELETE' }, auth),
-};
-
-export default api;
