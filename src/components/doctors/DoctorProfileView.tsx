@@ -7,8 +7,10 @@ import {
   formatFee,
   getDoctorFeeInfo,
   getDoctorInitials,
+  type CalendarDateEntry,
   type DoctorClinicOption,
   type DoctorPublicProfile,
+  type SlotEntry,
 } from '@/lib/doctorTypes';
 import {
   FLASHMED_ANDROID_APP_URL,
@@ -16,10 +18,13 @@ import {
   slugifySeo,
 } from '@/lib/doctorTaxonomy';
 import DoctorBookingWidget from './DoctorBookingWidget';
+import DoctorAiSummarySection from './DoctorAiSummarySection';
 
 interface DoctorProfileViewProps {
   doctor: DoctorPublicProfile;
   clinics?: DoctorClinicOption[];
+  upcomingDates?: CalendarDateEntry[];
+  nextDateSlots?: SlotEntry[];
   autoBook?: boolean;
   isDeepLinkRoute?: boolean;
   canonicalSlugId?: string;
@@ -28,6 +33,8 @@ interface DoctorProfileViewProps {
 export default function DoctorProfileView({
   doctor,
   clinics = [],
+  upcomingDates = [],
+  nextDateSlots = [],
   autoBook = false,
   isDeepLinkRoute = false,
   canonicalSlugId,
@@ -571,6 +578,13 @@ export default function DoctorProfileView({
                 </div>
               </section>
             )}
+
+            <DoctorAiSummarySection
+              doctor={doctor}
+              clinics={clinics}
+              upcomingDates={upcomingDates}
+              nextDateSlots={nextDateSlots}
+            />
           </div>
 
           {/* RIGHT COLUMN: Sticky Web Booking Panel (even without the mobile app!) */}
@@ -579,6 +593,8 @@ export default function DoctorProfileView({
               key={doctor.id}
               doctor={doctor}
               initialClinics={clinics}
+              initialCalendarDates={upcomingDates}
+              initialSlots={nextDateSlots}
               autoBook={autoBook}
             />
           </aside>

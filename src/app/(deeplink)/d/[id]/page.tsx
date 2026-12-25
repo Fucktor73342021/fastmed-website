@@ -6,7 +6,7 @@ import { buildDoctorJsonLd, buildDoctorMetadata } from '@/lib/doctorSeo';
 import { safeJsonLd } from '@/lib/doctorTypes';
 import DoctorProfileView from '@/components/doctors/DoctorProfileView';
 
-export const revalidate = 60;
+export const revalidate = 120;
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -14,7 +14,7 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const { doctor } = await fetchDoctorProfileSSR(id, 60);
+  const { doctor, clinics, upcomingDates } = await fetchDoctorProfileSSR(id, 120);
   if (!doctor) {
     return {
       title: 'Doctor Profile — Book Online',
@@ -22,12 +22,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       robots: { index: false, follow: true },
     };
   }
-  return buildDoctorMetadata(doctor, { isCanonicalPage: false });
+  return buildDoctorMetadata(doctor, { isCanonicalPage: false, clinics, upcomingDates });
 }
 
 export default async function DoctorShareLinkPage({ params }: PageProps) {
   const { id } = await params;
-  const { doctor, clinics } = await fetchDoctorProfileSSR(id, 60);
+  const { doctor, clinics, upcomingDates, nextDateSlots } = await fetchDoctorProfileSSR(id, 120);
 
   if (!doctor) {
     return (
@@ -74,7 +74,7 @@ export default async function DoctorShareLinkPage({ params }: PageProps) {
     );
   }
 
-  const structuredData = buildDoctorJsonLd(doctor, clinics);
+  const structuredData = buildDoctorJsonLd(doctor, clinics, upcomingDates, nextDateSlots);
 
   return (
     <>
@@ -85,6 +85,8 @@ export default async function DoctorShareLinkPage({ params }: PageProps) {
       <DoctorProfileView
         doctor={doctor}
         clinics={clinics}
+        upcomingDates={upcomingDates}
+        nextDateSlots={nextDateSlots}
         autoBook={false}
         isDeepLinkRoute={true}
         canonicalSlugId={doctor.id}

@@ -1,11 +1,12 @@
 /**
- * Server-side data fetchers for FlashMed SEO pages & SSR directory.
+ * Server-side data fetchers for FlashMed SEO & AI/GEO pages.
  * Runs exclusively on the server (Server Components / Route Handlers)
- * with Next.js ISR revalidation so high crawl + traffic bursts hit edge cache.
+ * with Next.js ISR revalidation so crawl bursts hit edge cache without overloading DB.
  */
 
 import { BACKEND } from './proxy';
-import type { DoctorClinicOption, DoctorPublicProfile, DoctorSummary } from './doctorTypes';
+import { getTodayIST, type CalendarDateEntry, type DoctorClinicOption, type DoctorPublicProfile, type DoctorSummary, type SlotEntry } from './doctorTypes';
+import { mergeSiblingClinics } from './doctorAiNarrative';
 
 const ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
 
@@ -25,16 +26,23 @@ export async function fetchAllDoctorsSSR(revalidateSeconds = 300): Promise<Docto
 
 export async function fetchDoctorProfileSSR(
   id: string,
-  revalidateSeconds = 60,
-): Promise<{ doctor: DoctorPublicProfile | null; clinics: DoctorClinicOption[] }> {
+  revalidateSeconds = 120,
+): Promise<{
+  doctor: DoctorPublicProfile | null;
+  clinics: DoctorClinicOption[];
+  upcomingDates: CalendarDateEntry[];
+  nextDateSlots: SlotEntry[];
+}> {
   const cleanId = String(id || '').trim();
   if (!cleanId || !ID_RE.test(cleanId)) {
-    return { doctor: null, clinics: [] };
+    return { doctor: null, clinics: [], upcomingDates: [], nextDateSlots: [] };
   }
 
   try {
-    // Query rich public profile + multi-clinic siblings in parallel
-    const [profileRes, clinicsRes] = await Promise.all([
+    const today = getTodayIST();
+
+    // Parallel SSR fetches (all edge/ISR cached so Googlebot & AI bots receive live schedule facts)
+    const [profileRes, clinicsRes, calendarRes, allDoctors] = await Promise.all([
       fetch(`${BACKEND}/api/public/profile/doctor/${encodeURIComponent(cleanId)}`, {
         next: { revalidate: revalidateSeconds },
         headers: { Accept: 'application/json', 'X-Forwarded-From': 'flashmed-web-ssr' },
@@ -43,6 +51,11 @@ export async function fetchDoctorProfileSSR(
         next: { revalidate: revalidateSeconds },
         headers: { Accept: 'application/json', 'X-Forwarded-From': 'flashmed-web-ssr' },
       }).catch(() => null),
+      fetch(`${BACKEND}/api/doctors/calendar/${encodeURIComponent(cleanId)}?from=${today}&days=14`, {
+        next: { revalidate: revalidateSeconds },
+        headers: { Accept: 'application/json', 'X-Forwarded-From': 'flashmed-web-ssr' },
+      }).catch(() => null),
+      fetchAllDoctorsSSR(300),
     ]);
 
     let doctor: DoctorPublicProfile | null = null;
@@ -51,7 +64,7 @@ export async function fetchDoctorProfileSSR(
       if (json?.doctor) doctor = json.doctor;
     }
 
-    // Fallback to /api/doctors?id=:id or /api/doctors/:id if public profile didn't resolve (e.g. 429 burst)
+    // Fallback cleanly if public profile endpoint returned transient 429/5xx
     if (!doctor && profileRes.status !== 404) {
       const listSingleRes = await fetch(`${BACKEND}/api/doctors?id=${encodeURIComponent(cleanId)}`, {
         next: { revalidate: revalidateSeconds },
@@ -63,24 +76,49 @@ export async function fetchDoctorProfileSSR(
           doctor = json.doctors[0];
         }
       }
-
-      // Secondary fallback via full cached SSR doctor directory if single query was rate-limited
       if (!doctor) {
-        const all = await fetchAllDoctorsSSR(300);
-        const match = all.find((d) => d.id === cleanId);
+        const match = allDoctors.find((d) => d.id === cleanId);
         if (match) doctor = match;
       }
     }
 
-    let clinics: DoctorClinicOption[] = [];
-    if (clinicsRes?.ok) {
-      const json = await clinicsRes.json().catch(() => null);
-      if (Array.isArray(json?.clinics)) clinics = json.clinics;
+    if (!doctor) {
+      return { doctor: null, clinics: [], upcomingDates: [], nextDateSlots: [] };
     }
 
-    return { doctor, clinics };
+    let apiClinics: DoctorClinicOption[] = [];
+    if (clinicsRes?.ok) {
+      const json = await clinicsRes.json().catch(() => null);
+      if (Array.isArray(json?.clinics)) apiClinics = json.clinics;
+    }
+    const clinics = mergeSiblingClinics(doctor, apiClinics, allDoctors);
+
+    let upcomingDates: CalendarDateEntry[] = [];
+    if (calendarRes?.ok) {
+      const calJson = await calendarRes.json().catch(() => null);
+      if (Array.isArray(calJson?.dates)) upcomingDates = calJson.dates;
+    }
+
+    // Fetch live slots for the earliest open date so SSR HTML proves verified real-time slot times
+    let nextDateSlots: SlotEntry[] = [];
+    const firstAvailableDate = upcomingDates.find((d) => d.status === 'available')?.date;
+    if (firstAvailableDate) {
+      const slotsRes = await fetch(
+        `${BACKEND}/api/slots/${encodeURIComponent(cleanId)}/available?date=${encodeURIComponent(firstAvailableDate)}`,
+        {
+          next: { revalidate: revalidateSeconds },
+          headers: { Accept: 'application/json', 'X-Forwarded-From': 'flashmed-web-ssr' },
+        },
+      ).catch(() => null);
+      if (slotsRes?.ok) {
+        const slotsJson = await slotsRes.json().catch(() => null);
+        if (Array.isArray(slotsJson?.slots)) nextDateSlots = slotsJson.slots;
+      }
+    }
+
+    return { doctor, clinics, upcomingDates, nextDateSlots };
   } catch {
-    return { doctor: null, clinics: [] };
+    return { doctor: null, clinics: [], upcomingDates: [], nextDateSlots: [] };
   }
 }
 

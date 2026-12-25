@@ -4,7 +4,11 @@ import { notFound, redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
-const SERVER_API = process.env.BACKEND_URL || 'https://medicine-app-backend-production.up.railway.app';
+const SERVER_API = (
+  process.env.BACKEND_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  'https://api.flashmed.in'
+).replace(/\/$/, '');
 const SITE_URL = 'https://flashmed.in';
 
 interface Article {
@@ -79,7 +83,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       publishedTime: article.publishedAt,
       modifiedTime: article.updatedAt || article.publishedAt,
       authors: [article.authorName],
-      tags: [article.category, 'health', 'medicine', 'pharmacy'],
+      tags: [article.category, 'health', 'doctor appointment', 'clinic OPD', 'wellness'],
     },
     twitter: {
       card: 'summary_large_image',
@@ -92,15 +96,48 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 // ── Helper: apply linked words ───────────────────────────────────────────────
 function applyLinkedWords(html: string, keywords?: { word: string; url: string }[]): string {
-  if (!keywords?.length) return html;
-  let result = html;
-  for (const { word, url } of keywords) {
-    if (!word || !url) continue;
-    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp(`(?<![\"'>])\\b${escaped}\\b(?![^<]*>)`, 'gi');
-    result = result.replace(regex, `<a href="${url}" target="_blank" rel="noopener noreferrer" style="color:#10b981;text-decoration:underline;font-weight:600;">${word}</a>`);
-  }
-  return result;
+  if (!keywords?.length || !html) return html;
+  const validKeywords = keywords.filter(
+    (k) => k?.word?.trim() && k?.url?.trim() && /^https?:\/\//i.test(k.url.trim()),
+  );
+  if (!validKeywords.length) return html;
+
+  const tokens = html.split(/(<[^>]+>)/g);
+  let insideAnchor = false;
+  let insideSkipTag = false;
+
+  return tokens
+    .map((tok) => {
+      if (tok.startsWith('<')) {
+        const lower = tok.toLowerCase();
+        if (/^<a[\s>]/.test(lower)) insideAnchor = true;
+        else if (/^<\/a\s*>/.test(lower)) insideAnchor = false;
+        else if (/^<(script|style|code|pre)[\s>]/.test(lower)) insideSkipTag = true;
+        else if (/^<\/(script|style|code|pre)\s*>/.test(lower)) insideSkipTag = false;
+        return tok;
+      }
+
+      if (insideAnchor || insideSkipTag || !tok.trim()) return tok;
+
+      const parts = tok.split(/(https?:\/\/[^\s<>"']+)/gi);
+      return parts
+        .map((seg) => {
+          if (!seg || /^https?:\/\//i.test(seg)) return seg;
+          let out = seg;
+          for (const { word, url } of validKeywords) {
+            const escaped = word.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(`\\b(${escaped})\\b`, 'gi');
+            const safeUrl = url.trim().replace(/"/g, '&quot;');
+            out = out.replace(
+              regex,
+              `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="color:#10b981;text-decoration:underline;font-weight:600;">$1</a>`,
+            );
+          }
+          return out;
+        })
+        .join('');
+    })
+    .join('');
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -150,7 +187,7 @@ export default async function ArticleDetailPage({ params }: { params: Promise<{ 
     dateModified: article.updatedAt || article.publishedAt,
     mainEntityOfPage: { '@type': 'WebPage', '@id': canonicalUrl },
     url: canonicalUrl,
-    keywords: [article.category, 'health', 'medicine', 'pharmacy', 'FlashMed'].join(', '),
+    keywords: [article.category, 'health', 'doctor appointment', 'clinic OPD', 'FlashMed'].join(', '),
     articleSection: article.category,
     inLanguage: 'en-IN',
   };

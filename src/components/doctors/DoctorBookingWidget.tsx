@@ -24,6 +24,8 @@ import PartnerConsentBox from './PartnerConsentBox';
 interface DoctorBookingWidgetProps {
   doctor: DoctorPublicProfile;
   initialClinics?: DoctorClinicOption[];
+  initialCalendarDates?: CalendarDateEntry[];
+  initialSlots?: SlotEntry[];
   autoBook?: boolean;
   onClinicChange?: (doctorId: string) => void;
   onBooked?: (bookingId: string) => void;
@@ -59,24 +61,37 @@ const PENDING_PAYU_STORAGE_KEY = 'flashmed_pending_payu_doctor';
 export default function DoctorBookingWidget({
   doctor: initialDoctor,
   initialClinics = [],
+  initialCalendarDates = [],
+  initialSlots = [],
   autoBook = false,
   onClinicChange,
   onBooked,
 }: DoctorBookingWidgetProps) {
   const { user } = useAuth();
 
+  const firstSsrDate =
+    initialCalendarDates.find((dt) => dt.status === 'available')?.date ||
+    initialCalendarDates[0]?.date ||
+    '';
+
   // Active doctor profile (can switch when doctor has multiple clinic locations)
   const [doctor, setDoctor] = useState<DoctorPublicProfile>(initialDoctor);
   const [clinics, setClinics] = useState<DoctorClinicOption[]>(initialClinics);
   const [sessionState, setSessionState] = useState<DoctorSessionState | null>(null);
 
-  // Scheduling state
-  const [calendarDates, setCalendarDates] = useState<CalendarDateEntry[]>([]);
-  const [calendarLoadedFor, setCalendarLoadedFor] = useState<string>('');
-  const [selectedDate, setSelectedDate] = useState<string>('');
-  const [slots, setSlots] = useState<SlotEntry[]>([]);
-  const [slotsLoadedKey, setSlotsLoadedKey] = useState<string>('');
-  const [selectedSlot, setSelectedSlot] = useState<SlotEntry | null>(null);
+  // Scheduling state (pre-hydrated from SSR when available for zero-skeleton AI/search visibility)
+  const [calendarDates, setCalendarDates] = useState<CalendarDateEntry[]>(initialCalendarDates);
+  const [calendarLoadedFor, setCalendarLoadedFor] = useState<string>(
+    initialCalendarDates.length > 0 ? initialDoctor.id : '',
+  );
+  const [selectedDate, setSelectedDate] = useState<string>(firstSsrDate);
+  const [slots, setSlots] = useState<SlotEntry[]>(initialSlots);
+  const [slotsLoadedKey, setSlotsLoadedKey] = useState<string>(
+    initialSlots.length > 0 && firstSsrDate ? `${initialDoctor.id}:${firstSsrDate}` : '',
+  );
+  const [selectedSlot, setSelectedSlot] = useState<SlotEntry | null>(
+    () => initialSlots.find((s) => s.available) || null,
+  );
 
   const calendarLoading = calendarLoadedFor !== doctor.id;
   const activeSlotKey = selectedDate ? `${doctor.id}:${selectedDate}` : '';
@@ -162,11 +177,9 @@ export default function DoctorBookingWidget({
         const list: CalendarDateEntry[] = Array.isArray(d?.dates) ? d.dates : [];
         setCalendarDates(list);
         const firstOpen = list.find((dt) => dt.status === 'available');
-        if (firstOpen) {
-          setSelectedDate(firstOpen.date);
-        } else if (list[0]) {
-          setSelectedDate(list[0].date);
-        }
+        setSelectedDate((prev) =>
+          prev && list.some((dt) => dt.date === prev) ? prev : firstOpen?.date || list[0]?.date || '',
+        );
       })
       .catch((err) => {
         if (err?.name !== 'AbortError') {
@@ -196,8 +209,12 @@ export default function DoctorBookingWidget({
       .then((d) => {
         const list: SlotEntry[] = Array.isArray(d?.slots) ? d.slots : [];
         setSlots(list);
-        const firstAvailable = list.find((s) => s.available);
-        setSelectedSlot(firstAvailable || null);
+        setSelectedSlot((prev) => {
+          if (prev && list.some((s) => s.time === prev.time && s.available)) {
+            return prev;
+          }
+          return list.find((s) => s.available) || null;
+        });
       })
       .catch(() => {
         setSlots([]);

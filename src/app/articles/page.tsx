@@ -3,25 +3,22 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Health Articles | FlashMed',
-  description: 'Read the latest health articles, tips, and medical insights from the FlashMed team. Stay informed about pharmacy, doctors, labs, and wellness.',
+  title: 'Health Articles',
+  description:
+    'Read verified health guides, doctor insights, OPD preparation tips, and wellness articles from the FlashMed team.',
   alternates: {
     canonical: 'https://flashmed.in/articles',
   },
   openGraph: {
     title: 'Health Articles | FlashMed',
-    description: 'Latest health articles from FlashMed — your trusted medical delivery platform.',
+    description: 'Latest doctor insights and wellness articles from FlashMed.',
     siteName: 'FlashMed',
     type: 'website',
     url: 'https://flashmed.in/articles',
   },
 };
 
-
-// ISR: regenerate listing page at most every hour — gives Google fast cached HTML
-export const revalidate = 3600;
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://api.flashmed.in';
+export const revalidate = 300;
 
 interface Article {
   id: string;
@@ -35,57 +32,81 @@ interface Article {
 }
 
 async function fetchArticles(page = 1): Promise<{ data: Article[]; meta: { total: number; totalPages: number } }> {
-  // Use direct Railway URL server-side to bypass Cloudflare bot protection
-  // BACKEND_URL = direct Railway URL (no CF proxy); fallback to api.flashmed.in
-  const serverApiUrl = process.env.BACKEND_URL || 'https://medicine-app-backend-production.up.railway.app';
+  const serverApiUrl = (
+    process.env.BACKEND_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    'https://api.flashmed.in'
+  ).replace(/\/$/, '');
   try {
     const res = await fetch(`${serverApiUrl}/api/marketing/articles?page=${page}&limit=12`, {
-      next: { revalidate: 3600 }, // ISR: cache for 1 hour, then re-fetch
+      next: { revalidate: 300 },
       headers: {
-        'Accept': 'application/json',
+        Accept: 'application/json',
         'User-Agent': 'FlashMed-Web/1.0 (+https://flashmed.in)',
         'X-Requested-From': 'flashmed-patient-web',
       },
     });
     if (!res.ok) {
-      console.error(`[Articles] API returned ${res.status}: ${await res.text().catch(() => '')}`);
       return { data: [], meta: { total: 0, totalPages: 0 } };
     }
-    const json = await res.json();
-    console.log(`[Articles] Fetched ${json.data?.length ?? 0} articles from DB`);
-    return json;
-  } catch (err: unknown) {
-    console.error('[Articles] Fetch error:', err instanceof Error ? err.message : String(err));
+    return res.json();
+  } catch {
     return { data: [], meta: { total: 0, totalPages: 0 } };
   }
 }
 
 function stripHtml(html: string): string {
-  return html.replace(/<[^>]*>/g, '').slice(0, 180).trim();
+  return html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .slice(0, 180)
+    .trim();
 }
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-IN', {
-    day: '2-digit', month: 'short', year: 'numeric',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
   });
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
   pharmacy: '#1a6bcc',
   doctor: '#2563eb',
+  clinic: '#0ea5e9',
+  diagnostics: '#7c3aed',
   lab: '#7c3aed',
+  labs: '#7c3aed',
   health: '#dc2626',
+  'health-tips': '#10b981',
   wellness: '#d97706',
   general: '#64748b',
 };
 
-export default async function ArticlesPage() {
-  const page = 1;
+function formatCategoryBadge(cat: string): string {
+  if (cat === 'pharmacy') return 'Healthcare';
+  if (cat === 'labs' || cat === 'lab') return 'Diagnostics';
+  return cat || 'General';
+}
+
+export default async function ArticlesPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ page?: string }>;
+}) {
+  const sp = searchParams ? await searchParams : {};
+  const page = Math.max(1, parseInt(sp?.page || '1', 10) || 1);
   const { data: articles, meta } = await fetchArticles(page);
 
   return (
     <div style={{ minHeight: '100vh', background: '#0a0f1a', fontFamily: "'Inter', 'Segoe UI', sans-serif" }}>
-      {/* Header */}
       <header style={{
         borderBottom: '1px solid rgba(255,255,255,0.07)',
         background: 'rgba(10,15,26,0.9)',
@@ -95,10 +116,11 @@ export default async function ArticlesPage() {
       }}>
         <div style={{ maxWidth: 1200, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 64 }}>
           <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
-            <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg, #1a6bcc, #145bb3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>💊</div>
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg, #1a6bcc, #145bb3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, color: '#fff', fontSize: 18 }}>F</div>
             <span style={{ fontWeight: 900, fontSize: 20, color: '#fff' }}>FlashMed</span>
           </Link>
           <nav style={{ display: 'flex', gap: 24 }}>
+            <Link href="/doctors" style={{ color: '#94a3b8', fontSize: 14, textDecoration: 'none' }}>Doctors</Link>
             <Link href="/articles" style={{ color: '#10b981', fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>Articles</Link>
             <Link href="/vlogs" style={{ color: '#94a3b8', fontSize: 14, textDecoration: 'none' }}>Vlogs</Link>
             <Link href="/faqs" style={{ color: '#94a3b8', fontSize: 14, textDecoration: 'none' }}>FAQs</Link>
@@ -106,26 +128,23 @@ export default async function ArticlesPage() {
         </div>
       </header>
 
-      {/* Hero */}
       <div style={{ padding: '64px 24px 40px', textAlign: 'center', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
         <div style={{ display: 'inline-block', background: 'rgba(16,185,129,0.1)', color: '#10b981', padding: '6px 16px', borderRadius: 100, fontSize: 13, fontWeight: 600, marginBottom: 16, border: '1px solid rgba(16,185,129,0.2)' }}>
-          📝 Health Articles
+          Health Guides
         </div>
         <h1 style={{ fontSize: 'clamp(28px, 5vw, 48px)', fontWeight: 900, color: '#fff', margin: '0 0 16px', lineHeight: 1.2 }}>
           Stay Informed, Stay Healthy
         </h1>
         <p style={{ color: '#94a3b8', fontSize: 16, maxWidth: 560, margin: '0 auto' }}>
-          Expert health tips, pharmacy guides, and medical insights from the FlashMed team.
+          Doctor insights, OPD preparation guides, and preventive wellness articles from the FlashMed team.
         </p>
       </div>
 
-      {/* Articles Grid */}
       <main style={{ maxWidth: 1200, margin: '0 auto', padding: '48px 24px' }}>
         {articles.length === 0 ? (
           <div style={{ textAlign: 'center', color: '#64748b', padding: '80px 0' }}>
-            <div style={{ fontSize: 48, marginBottom: 16 }}>📝</div>
             <p style={{ fontSize: 18, fontWeight: 600, color: '#94a3b8' }}>No articles published yet</p>
-            <p style={{ fontSize: 14, marginTop: 8 }}>Check back soon — our team publishes new content daily!</p>
+            <p style={{ fontSize: 14, marginTop: 8 }}>Check back soon — our team publishes new health guides daily.</p>
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 24 }}>
@@ -138,10 +157,10 @@ export default async function ArticlesPage() {
                   overflow: 'hidden',
                   height: '100%',
                   cursor: 'pointer',
-                }}
-                >
+                }}>
                   {article.photos?.[0] && (
                     <div style={{ width: '100%', height: 200, overflow: 'hidden' }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={article.photos[0]} alt={article.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     </div>
                   )}
@@ -152,7 +171,9 @@ export default async function ArticlesPage() {
                         color: CATEGORY_COLORS[article.category] || '#94a3b8',
                         border: `1px solid ${CATEGORY_COLORS[article.category] || '#64748b'}40`,
                         padding: '3px 10px', borderRadius: 100, fontSize: 11, fontWeight: 700, textTransform: 'uppercase',
-                      }}>{article.category}</span>
+                      }}>
+                        {formatCategoryBadge(article.category)}
+                      </span>
                       <span style={{ color: '#475569', fontSize: 12, marginLeft: 'auto' }}>{formatDate(article.publishedAt)}</span>
                     </div>
                     <h2 style={{ fontSize: 17, fontWeight: 700, color: '#f1f5f9', margin: '0 0 10px', lineHeight: 1.4 }}>
@@ -172,7 +193,6 @@ export default async function ArticlesPage() {
           </div>
         )}
 
-        {/* Pagination */}
         {meta.totalPages > 1 && (
           <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 48 }}>
             {page > 1 && (
@@ -192,9 +212,8 @@ export default async function ArticlesPage() {
         )}
       </main>
 
-      {/* Footer */}
       <footer style={{ borderTop: '1px solid rgba(255,255,255,0.05)', padding: '32px 24px', textAlign: 'center', color: '#475569', fontSize: 13 }}>
-        <p>© {new Date().getFullYear()} FlashMed. All rights reserved. | <Link href="/" style={{ color: '#10b981', textDecoration: 'none' }}>Home</Link></p>
+        <p>© {new Date().getFullYear()} FlashMed. All rights reserved. | <Link href="/doctors" style={{ color: '#10b981', textDecoration: 'none' }}>Find Doctors</Link></p>
       </footer>
     </div>
   );

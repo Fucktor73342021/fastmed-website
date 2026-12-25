@@ -56,15 +56,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Dynamic Articles
   let articleRoutes: MetadataRoute.Sitemap = [];
   try {
-    const res = await fetch(`${BACKEND}/api/content/articles`, { next: { revalidate: 3600 } });
+    const res = await fetch(`${BACKEND}/api/marketing/articles?limit=50`, { next: { revalidate: 3600 } });
     if (res.ok) {
-      const data = await res.json().catch(() => null);
-      const list = Array.isArray(data?.articles) ? data.articles : [];
+      const json = await res.json().catch(() => null);
+      const list = Array.isArray(json?.data)
+        ? json.data
+        : Array.isArray(json?.articles)
+          ? json.articles
+          : [];
       articleRoutes = list
-        .filter((a: { slug?: string }) => Boolean(a?.slug))
-        .map((a: { slug: string; updatedAt?: string }) => ({
-          url: `${baseUrl}/articles/${encodeURIComponent(a.slug)}`,
-          lastModified: a.updatedAt ? new Date(a.updatedAt) : now,
+        .filter((a: { slug?: string; id?: string }) => Boolean(a?.slug || a?.id))
+        .map((a: { slug?: string; id?: string; updatedAt?: string; publishedAt?: string }) => ({
+          url: `${baseUrl}/articles/${encodeURIComponent(a.slug || a.id || '')}`,
+          lastModified: a.updatedAt ? new Date(a.updatedAt) : a.publishedAt ? new Date(a.publishedAt) : now,
           changeFrequency: 'weekly' as const,
           priority: 0.65,
         }));

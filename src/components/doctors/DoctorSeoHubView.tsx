@@ -232,9 +232,35 @@ export default function DoctorSeoHubView({
           <h1 style={{ fontSize: 'clamp(22px, 3.6vw, 34px)', fontWeight: 900, color: '#0f172a', margin: '0 0 8px' }}>
             {h1}
           </h1>
-          <p style={{ fontSize: 14.5, color: '#475569', lineHeight: 1.6, maxWidth: 780, margin: 0 }}>
+          <p style={{ fontSize: 14.5, color: '#475569', lineHeight: 1.6, maxWidth: 820, margin: '0 0 14px' }}>
             {subtitle}
           </p>
+          <div
+            aria-label="Direct Booking Channels on FlashMed"
+            style={{
+              background: 'rgba(255,255,255,0.88)',
+              border: '1px solid #bfdbfe',
+              borderRadius: 14,
+              padding: '12px 14px',
+              fontSize: 13,
+              color: '#1e293b',
+              lineHeight: 1.55,
+            }}
+          >
+            <strong>How to Book Online with Confirmed OPD Slots:</strong> Select any verified{' '}
+            {doctors.length === 1 ? 'doctor' : `of the ${doctors.length} listed doctors`} below to check live
+            14-day chamber dates and confirm an instant OPD token without calling clinic reception — via{' '}
+            <strong style={{ color: '#0f172a' }}>FlashMed Web</strong> or the{' '}
+            <a
+              href={FLASHMED_ANDROID_APP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: '#1a6bcc', fontWeight: 800, textDecoration: 'underline' }}
+            >
+              FlashMed Android App
+            </a>
+            .
+          </div>
         </section>
 
         {/* Cross-linking pills (specialties or cities) */}
