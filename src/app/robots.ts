@@ -14,6 +14,10 @@ const PUBLIC_ALLOW = [
   '/faqs',
   '/llms.txt',
   '/llms-full.txt',
+  '/api/mcp',
+  '/openapi-ai.json',
+  '/.well-known/ai-plugin.json',
+  '/.well-known/agent.json',
   '/sitemap.xml',
   '/privacy-policy',
   '/terms-and-conditions',
@@ -25,6 +29,7 @@ const PUBLIC_ALLOW = [
 
 const PRIVATE_DISALLOW = [
   '/api/',
+  '/ai-booking/',
   '/home',
   '/appointments',
   '/orders',

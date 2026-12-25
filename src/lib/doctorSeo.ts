@@ -276,6 +276,18 @@ export function buildDoctorJsonLd(
           urlTemplate: brief.qrBookUrl,
           actionPlatform: 'https://schema.org/MobileWebPlatform',
         },
+        {
+          '@type': 'EntryPoint',
+          urlTemplate: `${BASE_URL}/api/mcp`,
+          encodingType: 'application/json',
+          contentType: 'application/json',
+          actionPlatform: [
+            'https://schema.org/DesktopWebPlatform',
+            'https://schema.org/MobileWebPlatform',
+            'https://schema.org/IOSPlatform',
+            'https://schema.org/AndroidPlatform',
+          ],
+        },
       ],
       result: {
         '@type': 'Reservation',

@@ -69,6 +69,10 @@ const ROUTE_LIMITS: Record<string, RateLimitConfig> = {
   '/api/proxy/doctors/book':                   { windowMs: 60_000, max: 6 },
   '/api/proxy/payments/payu/create-order':     { windowMs: 60_000, max: 6 },
   '/api/proxy/consent':                        { windowMs: 60_000, max: 10 },
+  '/api/ai/intent':                            { windowMs: 60_000, max: 12 },
+  '/api/ai/book':                              { windowMs: 60_000, max: 6 },
+  '/api/ai/cancel':                            { windowMs: 60_000, max: 8 },
+  '/api/mcp':                                  { windowMs: 60_000, max: 45 },
 };
 
 const GLOBAL_LIMIT: RateLimitConfig = { windowMs: 60_000, max: 360 };
@@ -147,12 +151,24 @@ const ALLOWED_ORIGINS = [
 
 function handleCors(req: NextRequest, res: NextResponse): NextResponse {
   const origin = req.headers.get('origin') || '';
-  if (ALLOWED_ORIGINS.includes(origin)) {
+  const pathname = req.nextUrl?.pathname || '';
+  const isAiPublicEndpoint =
+    pathname === '/api/mcp' ||
+    pathname.startsWith('/api/ai/') ||
+    pathname === '/openapi-ai.json' ||
+    pathname.startsWith('/.well-known/');
+
+  if (isAiPublicEndpoint) {
+    res.headers.set('Access-Control-Allow-Origin', '*');
+  } else if (ALLOWED_ORIGINS.includes(origin)) {
     res.headers.set('Access-Control-Allow-Origin', origin);
     res.headers.set('Vary', 'Origin');
   }
   res.headers.set('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
-  res.headers.set('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Idempotency-Key');
+  res.headers.set(
+    'Access-Control-Allow-Headers',
+    'Content-Type,Authorization,X-Idempotency-Key,X-FlashMed-AI-Key,X-AI-Platform,Mcp-Session-Id',
+  );
   res.headers.set('Access-Control-Max-Age', '86400');
   return res;
 }
@@ -190,8 +206,13 @@ export default function proxy(req: NextRequest) {
     return applySecurityHeaders(res, isLocalHttp);
   }
 
-  /* Block vulnerability scanners (preserves Googlebot / Bingbot / WhatsApp) */
-  if (BOT_PATTERNS.some((p) => p.test(ua))) {
+  const isAiMachinePath =
+    pathname === '/api/mcp' ||
+    pathname.startsWith('/api/ai/') ||
+    pathname === '/openapi-ai.json';
+
+  /* Block vulnerability scanners on human pages (preserves Googlebot / Bingbot / AI machine endpoints) */
+  if (!isAiMachinePath && BOT_PATTERNS.some((p) => p.test(ua))) {
     return new NextResponse('Forbidden', { status: 403 });
   }
 
