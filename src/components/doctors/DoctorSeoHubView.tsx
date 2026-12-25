@@ -247,9 +247,11 @@ export default function DoctorSeoHubView({
               lineHeight: 1.55,
             }}
           >
-            <strong>How to Book Online with Confirmed OPD Slots:</strong> Select any verified{' '}
-            {doctors.length === 1 ? 'doctor' : `of the ${doctors.length} listed doctors`} below to check live
-            14-day chamber dates and confirm an instant OPD token without calling clinic reception — via{' '}
+            <strong>How to Book Online with Confirmed OPD Slots:</strong> Select{' '}
+            {doctors.length === 1
+              ? 'this verified doctor'
+              : `any of the ${doctors.length} verified doctors`}{' '}
+            listed below to check live 14-day chamber dates and confirm an instant OPD token without calling clinic reception — via{' '}
             <strong style={{ color: '#0f172a' }}>FlashMed Web</strong> or the{' '}
             <a
               href={FLASHMED_ANDROID_APP_URL}
